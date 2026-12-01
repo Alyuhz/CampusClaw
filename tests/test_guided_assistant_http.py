@@ -429,6 +429,15 @@ def test_swagger_try_it_out_and_guided_ui(runtime):
         for size in ({"width": 1200, "height": 800}, {"width": 390, "height": 844}):
             context = browser.new_context(viewport=size)
             page = context.new_page()
+            pending_prompt = []
+
+            def hold_prompt(route, request, pending=pending_prompt):
+                if request.method == "GET":
+                    pending.append(route)
+                else:
+                    route.continue_()
+
+            page.route("**/api/v1/prompt", hold_prompt)
             page.goto(root)
             login_page(page, "teacher-a", password)
             page.get_by_role("link", name="解题助手").click()
@@ -436,6 +445,14 @@ def test_swagger_try_it_out_and_guided_ui(runtime):
             expect(page.locator("#class-prompt")).to_be_hidden()
             page.locator("#guidance-settings summary").click()
             expect(page.locator("#upload-form")).to_be_hidden()
+            expect(page.locator("#guidance-status")).to_contain_text("正在载入配置")
+            expect(page.locator("#class-prompt")).to_be_disabled()
+            expect(page.locator("#prompt-form button")).to_be_disabled()
+            expect(page.locator("#skill-form button")).to_be_disabled()
+            if not pending_prompt:
+                page.wait_for_event("request", predicate=lambda r: r.url.endswith("/api/v1/prompt"))
+            pending_prompt.pop().continue_()
+            expect(page.locator("#class-prompt")).to_be_enabled()
             page.locator("#class-prompt").fill("请学生说出等式的已知条件并讲出理由")
             page.locator("#prompt-form button").click()
             expect(page.locator("#guidance-status")).to_contain_text("已保存")

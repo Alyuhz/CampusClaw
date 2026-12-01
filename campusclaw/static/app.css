@@ -98,3 +98,5 @@ select {
 #guidance-settings[open] > summary::after { content: "−"; }
 #guidance-settings[open] .settings-grid { margin-top: 16px; }
 #guidance-settings .editor-card { margin-bottom: 0; }
+
+.editor-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
