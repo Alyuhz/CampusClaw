@@ -239,7 +239,7 @@ docker build -t campusclaw:lesson09-security .
 
 ## 第十课交付与验证
 
-本课采用 SQLite/FTS5 与同步上传、检索、问答方案。原课堂异步四步与批改技能的差异见 [盘点](reports/commands.md)；完整结论与证据从 [report.md](report.md) 打开。
+本次变更采用 SQLite/FTS5 与同步上传、检索、问答方案。原课堂异步四步与批改技能的差异见 [盘点](reports/commands.md)；完整结论与证据从 [report.md](report.md) 打开。
 
 前置条件：Docker Engine 与 Compose v2（支持 environment secrets），本机 Python 3.12 用于门禁及验证脚本，官方依赖见锁文件。浏览器测试使用本机 Chrome 或 Playwright 官方 Chromium。首次运行先按上文复制并填写 `.env`，其中 `DATABASE_PATH=instance/campusclaw.sqlite3`、本地 HTTP 的 `COOKIE_SECURE=false`；容器卷对应此数据库位置。随后一条命令构建并启动：
 
@@ -271,8 +271,14 @@ make image
 .venv/bin/python -m scripts.analyze_bench
 ```
 
-双门禁任一非零均失败。安全门禁会访问官方漏洞数据库，网络不可达也失败。容器验证脚本使用干净临时目录、随机配置与独立卷，完成后只清理自己的资源；移动脚本需本机Chrome。压测固定种子0，两班各200资料×20片段，2 worker×4线程，并发1/4/8/16/32，预热5秒、测量20秒、3次重复、缓存关/开共90组合，约40分钟，使用合成数据和本地模型替身；详细参数见 `python -m scripts.bench --help`。压测结果归档后请先备份再重跑，脚本会更新本课结果文件。
+双门禁任一非零均失败。安全门禁会访问官方漏洞数据库，网络不可达也失败。容器验证脚本使用干净临时目录、随机配置与独立卷，完成后只清理自己的资源；移动脚本需本机Chrome。压测固定种子0，两班各200资料×20片段，2 worker×4线程，并发1/4/8/16/32，预热5秒、测量20秒、3次重复、缓存关/开共90组合，约40分钟，使用合成数据和本地模型替身；详细参数见 `python -m scripts.bench --help`。压测结果归档后请先备份再重跑，脚本会更新本次变更结果文件。
 
 `make image` 对未提交源码生成工作区摘要标签与 `reports/lesson10/build.json`，不能将脏工作区标成已有提交。CI依次运行同样的双门禁与构建，产物含来源元数据及镜像tar；实际远端运行编号、主干保护和真实提交对应关系仍待维护者执行。
 
 手机同源访问需部署可信HTTPS并配置窄范围网络入口；本地移动视口自动化不是实机证据。当前不开放跨域，不应通过宽泛CORS或关闭CSRF实现手机访问。
+
+## 解题助手
+
+教师登录后可管理本班提示词和解题技能。学生选择技能新建私人会话，逐段收到来自本班教材的解题提示和引用。单次问答仍在原入口。未配置模型密钥时显示本地引导模式。
+
+打开应用的 `/swagger/` 试调接口，查看 `/openapi.json` 获取合同。使用项目虚拟环境执行 `.venv/bin/python apitest/run_all.py` 生成本机 HTML 报告。操作与验收详见 [使用说明](docs/guided-assistant/README.md)。

@@ -58,7 +58,16 @@ def protect_api() -> None:
     authenticate()
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         # Role rejection precedes CSRF so unauthorized writers remain observable as 403.
-        if request.endpoint == "materials.upload" and g.user["role"] != "teacher":
+        if (
+            request.endpoint
+            in {
+                "materials.upload",
+                "guidance.update_prompt",
+                "guidance.create_skill",
+                "guidance.update_skill",
+            }
+            and g.user["role"] != "teacher"
+        ):
             raise ApiError(code=1204, message="无权执行此操作", status=403)
         from .db import consume_csrf
 

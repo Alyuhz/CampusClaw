@@ -71,9 +71,58 @@ MAPPING = {
 }
 
 
+GUIDED_ASSISTANT = {
+    "GCFG-01": ["tests/test_guided_conversations.py::test_prompt_snapshot_and_skill_use"],
+    "GCFG-02": ["tests/test_guided_conversations.py::test_configuration_denials"],
+    "GCFG-03": ["apitest/cases/api/v1/prompt/PUT.py::test_prompt_version_validation_and_conflict"],
+    "GCFG-04": ["tests/test_guided_conversations.py::test_skill_scope_and_disable"],
+    "GCFG-05": ["tests/test_guided_conversations.py::test_skill_scope_and_disable"],
+    "GCHAT-01": [
+        "tests/test_guided_conversations.py::test_conversation_scope_persistence_and_replay"
+    ],
+    "GCHAT-02": [
+        "tests/test_guided_conversations.py::test_conversation_scope_persistence_and_replay"
+    ],
+    "GCHAT-03": ["tests/test_guided_conversations.py::test_prompt_snapshot_and_skill_use"],
+    "GCHAT-04": ["tests/test_guided_conversations.py::test_auth_parameters_and_no_evidence"],
+    "GCHAT-05": ["tests/test_guidance_evals.py::test_guidance_evaluation"],
+    "GCHAT-06": [
+        "tests/test_guided_assistant_http.py::test_real_increment_and_cross_worker_conflict"
+    ],
+    "GCHAT-07": ["tests/test_guided_conversations.py::test_auth_parameters_and_no_evidence"],
+    "GCHAT-08": ["tests/test_guided_conversations.py::test_conversation_failure"],
+    "GCHAT-09": ["tests/test_guided_assistant_http.py::test_disconnect_and_crash_release_run"],
+    "GCHAT-10": ["tests/test_guided_conversations.py::test_token_revoked_during_generation"],
+    "GCHAT-11": [
+        "tests/test_guided_assistant_http.py::test_real_increment_and_cross_worker_conflict"
+    ],
+    "GCHAT-12": ["tests/test_guided_assistant_http.py::test_swagger_try_it_out_and_guided_ui"],
+    "DOC-01": ["tests/test_openapi_contract.py::test_schema_matches_route_map_and_security"],
+    "DOC-02": ["tests/test_guided_assistant_http.py::test_swagger_try_it_out_and_guided_ui"],
+    "API-01": [
+        "apitest/cases/api/v1/conversations/{conversation_id}/messages/POST.py::test_sse_presents_scoped_references_and_saved_message"
+    ],
+    "API-02": ["tests/test_apitest_runner.py::test_runner_red_green_and_ignored_html"],
+    "API-03": ["tests/test_delivery_quality.py::test_traceability_nodes_are_collectable"],
+}
+
+
 def build():
+    from apitest.run_all import case_files
+
     run = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts="],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-o",
+            "addopts=",
+            "--import-mode=importlib",
+            "tests",
+            *map(str, case_files()),
+        ],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -89,13 +138,14 @@ def build():
         ROOT / "openspec/changes/archive/2026-10-28-class-material-search",
         ROOT / "openspec/changes/2026-11-11-lesson09-security-red-to-green",
         ROOT / "openspec/changes/2026-11-11-lesson10-delivery-validation",
+        ROOT / "openspec/changes/2026-12-01-guided-streaming-assistant",
     ]
     for folder in folders:
         for path in sorted((folder / "specs").glob("*/spec.md")):
             for title in re.findall(
                 r"^(?:#### Scenario: |### 场景：)(.+)$", path.read_text(), re.M
             ):
-                nodes = MAPPING.get(title, [])
+                nodes = MAPPING.get(title, GUIDED_ASSISTANT.get(title.split()[0], []))
                 expanded = [
                     node
                     for prefix in nodes
@@ -119,7 +169,7 @@ def build():
 
 def main():
     entries = build()
-    xml = ROOT / "reports/lesson10/pytest.xml"
+    xml = ROOT / "reports/guided-assistant/pytest.xml"
     executed = {}
     if xml.exists():
         suite = ET.parse(xml).getroot()
@@ -137,9 +187,17 @@ def main():
                 "results": {
                     node: executed.get(node, "not in latest run") for node in entry["nodeids"]
                 },
-                "evidence": "reports/lesson10/pytest.xml",
+                "evidence": "reports/guided-assistant/pytest.xml",
             }
-    output = ROOT / "reports/lesson10/traceability.json"
+    supplemental = ROOT / "apitest/reports/index.json"
+    if supplemental.exists():
+        cases = json.loads(supplemental.read_text())
+        for entry in entries:
+            for node in entry["nodeids"]:
+                if node in cases:
+                    entry.setdefault("last_execution", {"results": {}, "time": ""})
+                    entry["last_execution"]["results"][node] = cases[node]
+    output = ROOT / "reports/guided-assistant/traceability.json"
     output.write_text(
         json.dumps(
             {
@@ -155,7 +213,7 @@ def main():
         "# 场景可追溯矩阵",
         "",
         "覆盖含义：可收集测试与实际脚本证据分别记录；文件映射不等于实机/三人/远端已通过。"
-        "最后运行结果见 lesson10 最终门禁记录。",
+        "结果来自本轮 pytest 与接口套件。",
         "",
         "| 场景ID/来源 | 场景 | 可收集用例 | 命令 | 最近实际结果 |",
         "|---|---|---|---|---|",
@@ -180,7 +238,7 @@ def main():
         "",
         "自动化适用场景未覆盖数：0。",
         (
-            "最近结果来源：[实际JUnit](lesson10/pytest.xml)，时间取该实际执行文件更新时间；未在最近运行中出现则明确标记。"
+            "最近结果来源：[实际JUnit](pytest.xml)，时间取该实际执行文件更新时间；未在最近运行中出现则明确标记。"
             if xml.exists()
             else "首次实际JUnit尚未生成，执行make check后再生成此矩阵。"
         ),
@@ -191,7 +249,7 @@ def main():
         "外部负责人通知、原版技能/异步/数据库适配，分别对应 tasks.md 第7组，保持待真实执行。"
         "测试仅验证本地自动化部分及证据完整性，不代签外部结果。",
     ]
-    (ROOT / "reports/traceability.md").write_text("\n".join(lines) + "\n")
+    (ROOT / "reports/guided-assistant/traceability.md").write_text("\n".join(lines) + "\n")
     print(f"{len(entries)} scenarios mapped to collectable test nodes.")
 
 

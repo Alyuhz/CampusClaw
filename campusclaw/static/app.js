@@ -62,6 +62,7 @@ $("login").addEventListener("click", async () => {
     state.user = data.user;
     $("auth-status").textContent = "";
     showWorkspace();
+    document.dispatchEvent(new Event("workspace:opened"));
     await loadMaterials();
   } catch (error) {
     $("auth-status").textContent = error.message;
@@ -75,6 +76,7 @@ $("logout").addEventListener("click", async () => {
     state.token = null;
     state.user = null;
     showLogin();
+    document.dispatchEvent(new Event("workspace:closed"));
   }
 });
 

@@ -1,0 +1,6 @@
+{
+  "source": "https://registry.npmjs.org/-/npm/v1/security/advisories/bulk",
+  "scope": "direct version register check; does not cover all bundled transitive code",
+  "version": "5.36.0",
+  "advisories": {}
+}

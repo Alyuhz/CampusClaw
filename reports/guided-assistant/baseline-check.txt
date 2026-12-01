@@ -1,0 +1,17 @@
+48f06b7d618c8f7afd8aa287eb3546dd6bcf879c
+.venv/bin/python -m ruff check .
+All checks passed!
+.venv/bin/python -m ruff format --check .
+44 files already formatted
+.venv/bin/python -m compileall -q campusclaw tests scripts apitest conftest.py
+.venv/bin/python -m pytest --junitxml=reports/guided-assistant/baseline-pytest.xml
+........................................................................ [ 84%]
+.............                                                            [100%]
+85 passed in 17.78s
+.venv/bin/python scripts/check_layout.py
+layout: ok
+.venv/bin/python scripts/secret_scan.py
+secret-scan: ok
+.venv/bin/python scripts/validate_change.py
+spec-check: ok (1 archived change)
+exit=0

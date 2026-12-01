@@ -16,7 +16,9 @@ def test_traceability_nodes_are_collectable():
     from scripts.traceability import build
 
     entries = build()
-    assert len(entries) == 34 and all(row["nodeids"] for row in entries)
+    old = [row for row in entries if "2026-12-01" not in row["source"]]
+    assert len(old) == 34
+    assert len(entries) == 56 and all(row["nodeids"] for row in entries)
 
 
 def test_actual_bad_assertion_red_green():

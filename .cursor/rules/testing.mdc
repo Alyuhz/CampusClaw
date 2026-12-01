@@ -14,3 +14,5 @@ alwaysApply: false
 - 跨班测试必须比较完整响应字节，不接受仅比较状态码。
 
 检查：`make test`；故意破坏班级过滤或引用生成逻辑时，对应测试必须失败。
+
+新接口脚本按实际URL和HTTP方法组织在apitest/cases/api/v1，运行python apitest/run_all.py；HTML留本地。保留旧注入和双门禁，独立核对库与流的终态。

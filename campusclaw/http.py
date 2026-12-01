@@ -75,14 +75,15 @@ def register_http(app: Flask) -> None:
         response.headers["X-Request-ID"] = request_id
         started_at = getattr(g, "started_at", time.monotonic())
         duration_ms = round((time.monotonic() - started_at) * 1000, 2)
-        if request.path.startswith("/api/v1/"):
+        deferred = getattr(g, "deferred_finalization", False)
+        if request.path.startswith("/api/v1/") and not deferred:
             from .db import finish_operation
 
             try:
                 finish_operation(
                     g.event_id,
                     getattr(g, "user", None),
-                    request.endpoint or "unknown",
+                    getattr(g, "audit_operation", request.endpoint or "unknown"),
                     response.status_code,
                     duration_ms,
                     getattr(g, "model_usage", None),
@@ -93,14 +94,15 @@ def register_http(app: Flask) -> None:
                 response = jsonify({"code": 1500, "message": "审计存储不可用", "data": None})
                 response.status_code = 503
                 response.headers["X-Request-ID"] = request_id
-        app.extensions["leases"].discard(getattr(g, "event_id", ""))
+        if not deferred:
+            app.extensions["leases"].discard(getattr(g, "event_id", ""))
         app.logger.info(
             "request",
             extra={
                 "request_id": request_id,
                 "method": request.method,
                 "path": request.path,
-                "status": response.status_code,
+                "status": "streaming" if deferred else response.status_code,
                 "duration_ms": duration_ms,
             },
         )
