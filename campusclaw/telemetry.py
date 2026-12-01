@@ -78,7 +78,7 @@ def register_metrics(app: Flask) -> None:
                 (*db.METRIC_BOUNDS, "+Inf"), json.loads(row["buckets"]), strict=True
             ):
                 lines.append(f'capability_duration_seconds_bucket{{{labels},le="{bound}"}} {count}')
-        for capability in db.CAPABILITIES.values():
+        for capability in dict.fromkeys(db.CAPABILITIES.values()):
             lines.append(
                 f'capability_inflight{{capability="{capability}"}} {active.get(capability, 0)}'
             )

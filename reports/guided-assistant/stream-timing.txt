@@ -1,0 +1,4 @@
+Isolated localhost HTTP, two Gunicorn workers and a local upstream fixture.
+HTTP first delta 0.206s, last upstream unit 1.211s
+client_disconnect, recovery=7.18s
+worker_crash, recovery=29.86s

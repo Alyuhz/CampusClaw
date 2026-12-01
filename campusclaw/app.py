@@ -5,7 +5,7 @@ from typing import Any
 
 from flask import Flask, render_template
 
-from . import assistant, auth, materials, search, telemetry
+from . import api_docs, assistant, auth, conversations, guidance, materials, search, telemetry
 from .config import load_config
 from .db import close_db, database_is_ready, init_db, ready_for_traffic
 from .http import api_response, configure_logging, register_http
@@ -28,6 +28,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app.register_blueprint(materials.bp)
     app.register_blueprint(search.bp)
     app.register_blueprint(assistant.bp)
+    app.register_blueprint(api_docs.bp)
+    app.register_blueprint(guidance.bp)
+    app.register_blueprint(conversations.bp)
 
     @app.get("/health")
     def health() -> tuple:

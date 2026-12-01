@@ -119,3 +119,20 @@
 - `GET /internal/metrics`：仅 `TELEMETRY_ENABLED=true` 时启用，使用独立 `Authorization: Bearer <METRICS_TOKEN>`；业务JWT不适用，无效凭据401。关闭时404。计数及耗时直方图持久化，固定capability/status标签，不带身份、班级、问题、正文；存储故障不能伪装为零值。此接口供内部抓取，勿向公网开放。
 - `capability_requests_total`、`capability_duration_seconds`沿用审计操作结果；capability为materials-upload、knowledge-search、grounded-ask。`capability_inflight`为带30秒过期与续约的执行中lease，不是异步队列。
 - 当前上传成功201、检索/问答200；不提供202任务与轮询接口。手机视口复用相同认证、CSRF与同源API。
+
+## 解题配置与会话
+
+所有新增业务路径均在 `/api/v1` 下。JWT 通过 Authorization Bearer 发送，写操作还需登录绑定 Cookie 和从 `GET /api/v1/auth/csrf` 取得的一次性 `X-CSRF-Token`。详情及消息按登录身份的班级和所有者授权。
+
+| 方法 | 路径 | 行为 |
+| --- | --- | --- |
+| GET、PUT | /prompt | 教师读取和更新本班提示词。PUT 传 body、expected_version |
+| GET、POST | /skills | 师生按权限看技能列表，教师创建 201 |
+| GET、PUT | /skills/{skill_id} | 教师读和更新本班技能，PUT 传完整技能配置及 expected_version |
+| GET、POST | /conversations | 个人列表、新建 201。列表 limit 默认 20，上限 50，支持 offset。新建传 skill_id 和可选 title |
+| GET | /conversations/{conversation_id} | 本人本班详情及最近消息。limit、offset 用于继续加载早期消息 |
+| POST | /conversations/{conversation_id}/messages | content 2–500 字符及 client_message_id UUID。返回 SSE |
+
+消息 SSE 依序为 meta、citations、delta、done。每个事件有递增 id 和 JSON data。delta.text 按顺序拼接得到可见正文。done 仅在提交数据库事务成功后发送。发头前错误返回 JSON，发头后错误使用 error 终态，HTTP 状态可能仍为 200。停止使用取消 HTTP 请求。中断和失败消息保留终态，后续生成只使用已完成轮次。已完成的同 UUID、同正文请求可重放。进行中、失败、中断或同编号正文不同则返回 409。
+
+配置更新采用版本比较。版本相同且配置未变时返回现有版本。冲突使用业务码 1409。违反引导输出规则时使用流内错误 1701。参数、入参出参、错误与完整事件见运行中的 `/openapi.json`，可从同源 `/swagger/` 浏览试调。

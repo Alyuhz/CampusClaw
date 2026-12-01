@@ -116,3 +116,17 @@ FTS5 虚拟表，`rowid` 对应 `chunks.id`，内容为切片正文，使用 tri
 | request_leases | event_id主键、capability、expires；expires索引 | 正常结束删除，运行续约，异常后过期；与业务行无关 |
 
 HTTP操作日志终结、指标聚合、去重收据与lease删除在同一数据库事务；业务写入与审计成功/班级版本是另一服务事务，HTTP终结不与业务事务或外部模型构成跨系统原子性。参见 [事务三查](../reports/risk-transaction.md)。指标表与收据需随审计保留策略统一维护，不能单独清收据后重放旧事件。
+
+## 新增表
+
+| 表 | 字段与用途 |
+| --- | --- |
+| class_prompts | class_id 主键，当前 version，创建人及时间 |
+| prompt_versions | class_id、version 唯一，保存不可变 body 和作者 |
+| guidance_skills | id、class_id、name、enabled、current version，同班名称唯一 |
+| skill_versions | 对应 skill_id 的不可变配置 JSON，记录 class_id、version 和作者 |
+| conversations | class_id、owner_id、skill_id、title，按更新时间和 ID 排序 |
+| conversation_runs | 幂等 UUID、正文摘要、会话身份、技能与提示词版本、引用快照、审计 event_id、租约和终态 |
+| conversation_messages | 关联会话及轮次，存用户和助手正文、状态及创建时间，每轮每角色一条 |
+
+会话和问题属于内部敏感数据。审计日志只保存操作标识、结果、技能版本所需标识、用量和耗时。流式轮次终态与助手记录、审计、指标去重在同一个事务提交。

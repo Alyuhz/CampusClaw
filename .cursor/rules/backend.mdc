@@ -17,3 +17,5 @@ alwaysApply: false
 - 必需配置缺失时启动失败，不使用默认密钥或默认数据库路径。
 
 检查：`python scripts/check_layout.py`；新增接口响应复用 `api_response`；故意移除鉴权后接口测试应失败。
+
+新增会话发送接口的成功响应为SSE，流前错误仍用统一JSON，流中错误使用终态事件。检查OpenAPI、持久化终态与实际流一致。

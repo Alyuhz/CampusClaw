@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CampusClaw API</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='swagger/swagger-ui.css') }}">
+</head>
+<body>
+  <div class="swagger-ui"><div class="wrapper">
+    <p>先试调登录接口，再用 Authorize 输入返回的 token。浏览器保留登录绑定 Cookie，页面会为每次写入获取新 CSRF 令牌。会话接口返回事件文本，实时显示请使用首页的解题助手。</p>
+    <p><a href="/">返回 CampusClaw</a></p>
+  </div></div>
+  <div id="swagger-ui"></div>
+  <script src="{{ url_for('static', filename='swagger/swagger-ui-bundle.js') }}"></script>
+  <script src="{{ url_for('static', filename='swagger-setup.js') }}"></script>
+</body>
+</html>

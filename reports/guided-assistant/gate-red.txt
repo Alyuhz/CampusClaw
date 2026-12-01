@@ -1,0 +1,8 @@
+Isolated copy only. Changed the prompt database version assertion to 999.
+run_all exit=1
+FAILED apitest/cases/api/v1/prompt/PUT.py::test_prompt_version_validation_and_conflict
+1 failed, 15 passed in 5.35s
+make check exit=2
+FAILED apitest/cases/api/v1/prompt/PUT.py::test_prompt_version_validation_and_conflict
+1 failed, 15 passed in 5.22s
+make: *** [apitest] Error 1

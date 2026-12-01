@@ -5,6 +5,7 @@ import json
 import secrets
 import sqlite3
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,7 @@ from typing import Any
 from flask import Flask, current_app, g
 from werkzeug.security import generate_password_hash
 
-from .http import ApiError
+from .http import ApiError, not_found
 
 MIGRATIONS_DIR = Path(__file__).with_name("migrations")
 
@@ -98,8 +99,10 @@ def init_db(app: Flask) -> None:
     with app.app_context():
         connection = get_db()
         _apply_migrations(connection)
-        _seed_users(connection, app)
-        connection.commit()
+        with _write_transaction():
+            _seed_users(connection, app)
+            _seed_guidance(connection)
+            _recover_expired(connection)
 
 
 def database_is_ready() -> bool:
@@ -368,6 +371,7 @@ def record_operation(
     usage: Any = None,
     *,
     commit: bool = True,
+    skill_id: int | None = None,
 ) -> None:
     # Values are deliberately restricted to identifiers; no headers or request bodies.
     payload = {
@@ -376,8 +380,8 @@ def record_operation(
         "operation": operation[:120],
         "object": obj[:512],
         "result": status,
-        "skill_id": None,
-        "skill_reason": "not_applicable",
+        "skill_id": skill_id,
+        "skill_reason": "selected" if skill_id is not None else "not_applicable",
         "usage_and_duration": {"usage": usage, "duration_ms": duration_ms},
         "event_id": event_id,
     }
@@ -408,32 +412,36 @@ def finish_operation(
     usage: Any = None,
     object_id: int | None = None,
 ) -> None:
-    connection = get_db()
-    connection.execute("BEGIN IMMEDIATE")
-    try:
-        row = connection.execute(
-            "SELECT payload FROM operation_logs WHERE event_id=?", (event_id,)
-        ).fetchone()
-        if row:
-            payload = json.loads(row["payload"])
-            payload["usage_and_duration"] = {"usage": usage, "duration_ms": duration_ms}
-            payload["result"] = status
-            connection.execute(
-                "UPDATE operation_logs SET payload=? WHERE event_id=?",
-                (json.dumps(payload, ensure_ascii=False, separators=(",", ":")), event_id),
-            )
-        else:
-            obj = f"material:{object_id}" if isinstance(object_id, int) else operation
-            record_operation(
-                event_id, actor, operation, obj, status, duration_ms, usage, commit=False
-            )
-        if current_app.config.get("TELEMETRY_ENABLED"):
-            _aggregate_metric(event_id, operation, status, duration_ms / 1000)
-            connection.execute("DELETE FROM request_leases WHERE event_id=?", (event_id,))
-        connection.commit()
-    except Exception:
-        connection.rollback()
-        raise
+    with _write_transaction() as connection:
+        _finish_operation(
+            connection,
+            event_id,
+            actor,
+            operation,
+            status,
+            duration_ms,
+            usage,
+            f"material:{object_id}" if isinstance(object_id, int) else operation,
+        )
+
+
+def _finish_operation(connection, event_id, actor, operation, status, duration_ms, usage, obj):
+    row = connection.execute(
+        "SELECT payload FROM operation_logs WHERE event_id=?", (event_id,)
+    ).fetchone()
+    if row:
+        payload = json.loads(row["payload"])
+        payload["usage_and_duration"] = {"usage": usage, "duration_ms": duration_ms}
+        payload["result"] = status
+        connection.execute(
+            "UPDATE operation_logs SET payload=? WHERE event_id=?",
+            (json.dumps(payload, ensure_ascii=False, separators=(",", ":")), event_id),
+        )
+    else:
+        record_operation(event_id, actor, operation, obj, status, duration_ms, usage, commit=False)
+    if current_app.config.get("TELEMETRY_ENABLED"):
+        _aggregate_metric(event_id, operation, status, duration_ms / 1000)
+    connection.execute("DELETE FROM request_leases WHERE event_id=?", (event_id,))
 
 
 def query_operations(
@@ -456,6 +464,7 @@ CAPABILITIES = {
     "materials.upload": "materials-upload",
     "search.find": "knowledge-search",
     "assistant.ask": "grounded-ask",
+    "conversations.send": "grounded-ask",
 }
 METRIC_BOUNDS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
 
@@ -485,6 +494,13 @@ def ready_for_traffic() -> bool:
             "metric_totals",
             "metric_receipts",
             "request_leases",
+            "class_prompts",
+            "prompt_versions",
+            "guidance_skills",
+            "skill_versions",
+            "conversations",
+            "conversation_runs",
+            "conversation_messages",
         ):
             get_db().execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
         return expected <= applied
@@ -556,3 +572,429 @@ def metric_snapshot() -> tuple[list[dict], dict[str, int]]:
         )
     }
     return totals, active
+
+
+@contextmanager
+def _write_transaction():
+    connection = get_db()
+    connection.execute("BEGIN IMMEDIATE")
+    with connection:
+        yield connection
+
+
+def _lesson_actor(session_id: str, teacher: bool = False):
+    actor = get_active_session(session_id)
+    if actor is None:
+        raise ApiError(code=1100, message="未登录", status=401)
+    if teacher and actor["role"] != "teacher":
+        raise ApiError(code=1204, message="无权执行此操作", status=403)
+    return actor
+
+
+def _conflict(message: str):
+    return ApiError(code=1409, message=message, status=409)
+
+
+def _seed_guidance(connection):
+    for row in connection.execute("SELECT class_id, MIN(id) AS id FROM users GROUP BY class_id"):
+        class_id, actor_id = row["class_id"], row["id"]
+        now = utc_now()
+        created = connection.execute(
+            "INSERT INTO class_prompts VALUES (?,1,?,?,?) ON CONFLICT(class_id) DO NOTHING",
+            (class_id, now, now, actor_id),
+        )
+        if created.rowcount:
+            connection.execute(
+                "INSERT INTO prompt_versions VALUES (?,1,?,?,?)",
+                (class_id, "先了解学生已经尝试的方法，再给一个提示。", now, actor_id),
+            )
+            _insert_skill(
+                connection,
+                class_id,
+                actor_id,
+                {
+                    "name": "解题引导",
+                    "description": "用本班资料提示下一步",
+                    "type": "problem-guidance",
+                    "enabled": True,
+                    "trigger_terms": "",
+                    "instructions": "引导学生整理已知条件并提出下一步，不直接给答案。",
+                    "tools": ["knowledge_search"],
+                },
+            )
+
+
+def read_prompt(class_id: str):
+    row = (
+        get_db()
+        .execute(
+            "SELECT p.body,p.version FROM prompt_versions p JOIN class_prompts c "
+            "ON p.class_id=c.class_id AND p.version=c.version WHERE c.class_id=?",
+            (class_id,),
+        )
+        .fetchone()
+    )
+    if row is None:
+        raise ApiError(code=1500, message="本班配置不可用", status=503)
+    return dict(row)
+
+
+def save_prompt(session_id: str, body: str, expected_version: int):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        class_id = actor["class_id"]
+        previous = read_prompt(class_id)
+        if previous["version"] != expected_version:
+            raise _conflict("提示词已更新，请重新读取")
+        if previous["body"] == body:
+            return previous
+        version = expected_version + 1
+        now = utc_now()
+        connection.execute(
+            "INSERT INTO prompt_versions VALUES (?,?,?,?,?)",
+            (class_id, version, body, now, actor["id"]),
+        )
+        connection.execute(
+            "UPDATE class_prompts SET version=?, updated_at=? WHERE class_id=?",
+            (version, now, class_id),
+        )
+        return {"body": body, "version": version}
+
+
+_SKILL_SELECT = (
+    "SELECT s.id,s.version,v.config FROM guidance_skills s JOIN skill_versions v "
+    "ON v.class_id=s.class_id AND v.skill_id=s.id AND v.version=s.version "
+)
+
+
+def _skill(row):
+    return {"id": row["id"], "version": row["version"], **json.loads(row["config"])}
+
+
+def get_skill(class_id: str, skill_id: int):
+    row = (
+        get_db()
+        .execute(
+            _SKILL_SELECT + "WHERE s.class_id=? AND s.id=?",
+            (class_id, skill_id),
+        )
+        .fetchone()
+    )
+    if row is None:
+        raise not_found()
+    return _skill(row)
+
+
+def list_skills(class_id: str, teacher: bool):
+    rows = get_db().execute(
+        _SKILL_SELECT + "WHERE s.class_id=? AND (? OR s.enabled=1) ORDER BY s.id",
+        (class_id, teacher),
+    )
+    skills = [_skill(row) for row in rows]
+    if not teacher:
+        for item in skills:
+            item.pop("instructions")
+            item.pop("tools")
+            item.pop("version")
+    return skills
+
+
+def _insert_skill(connection, class_id, actor_id, config):
+    now = utc_now()
+    row = connection.execute(
+        "INSERT INTO guidance_skills(class_id,name,enabled,version,"
+        "created_at,updated_at,created_by)"
+        " VALUES (?,?,?,1,?,?,?)",
+        (class_id, config["name"], config["enabled"], now, now, actor_id),
+    )
+    connection.execute(
+        "INSERT INTO skill_versions VALUES (?,?,1,?,?,?)",
+        (row.lastrowid, class_id, json.dumps(config, ensure_ascii=False), now, actor_id),
+    )
+    return {"id": row.lastrowid, "version": 1, **config}
+
+
+def save_skill(session_id: str, config: dict, skill_id=None, expected_version=None):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        class_id = actor["class_id"]
+        if config.get("tools") != ["knowledge_search"] or config.get("type") != "problem-guidance":
+            raise ApiError(code=1101, message="技能类型或工具无效", status=400)
+        previous = None if skill_id is None else get_skill(class_id, skill_id)
+        if previous and previous["version"] != expected_version:
+            raise _conflict("技能已更新，请重新读取")
+        collision = connection.execute(
+            "SELECT id FROM guidance_skills WHERE class_id=? AND name=? AND id!=?",
+            (class_id, config["name"], skill_id or 0),
+        ).fetchone()
+        if collision:
+            raise _conflict("本班已存在同名技能")
+        if previous is None:
+            return _insert_skill(connection, class_id, actor["id"], config)
+        if previous == {"id": skill_id, "version": expected_version, **config}:
+            return previous
+        if previous["enabled"] and not config["enabled"]:
+            other = connection.execute(
+                "SELECT 1 FROM guidance_skills WHERE class_id=? AND enabled=1 AND id!=? LIMIT 1",
+                (class_id, skill_id),
+            ).fetchone()
+            if other is None:
+                raise _conflict("至少保留一个启用的解题引导技能")
+        version = expected_version + 1
+        now = utc_now()
+        connection.execute(
+            "INSERT INTO skill_versions VALUES (?,?,?,?,?,?)",
+            (skill_id, class_id, version, json.dumps(config, ensure_ascii=False), now, actor["id"]),
+        )
+        connection.execute(
+            "UPDATE guidance_skills SET name=?, enabled=?, version=?, updated_at=? "
+            "WHERE class_id=? AND id=?",
+            (config["name"], config["enabled"], version, now, class_id, skill_id),
+        )
+        return {"id": skill_id, "version": version, **config}
+
+
+def _conversation(connection, actor, conversation_id):
+    row = connection.execute(
+        "SELECT id,skill_id,title,created_at,updated_at FROM conversations "
+        "WHERE class_id=? AND owner_id=? AND id=?",
+        (actor["class_id"], actor["id"], conversation_id),
+    ).fetchone()
+    if row is None:
+        raise not_found()
+    return dict(row)
+
+
+def create_conversation(session_id, skill_id, title):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id)
+        class_id = actor["class_id"]
+        if not get_skill(class_id, skill_id)["enabled"]:
+            raise not_found()
+        now = utc_now()
+        created = connection.execute(
+            "INSERT INTO conversations(class_id,owner_id,skill_id,title,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?)",
+            (class_id, actor["id"], skill_id, title, now, now),
+        )
+        return _conversation(connection, actor, created.lastrowid)
+
+
+def list_conversations(session_id, limit, offset):
+    actor = _lesson_actor(session_id)
+    rows = get_db().execute(
+        "SELECT id,skill_id,title,created_at,updated_at FROM conversations "
+        "WHERE class_id=? AND owner_id=? ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?",
+        (actor["class_id"], actor["id"], limit, offset),
+    )
+    return [dict(row) for row in rows]
+
+
+def conversation_detail(session_id, conversation_id, limit, offset):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id)
+        conversation = _conversation(connection, actor, conversation_id)
+        _recover_expired(connection, conversation_id)
+        rows = connection.execute(
+            "SELECT m.id,m.role,m.content,m.status,m.created_at,r.client_message_id,"
+            "r.prompt_version,r.skill_id,r.skill_version,r.citations,r.degraded "
+            "FROM conversation_messages m JOIN conversation_runs r ON r.id=m.run_id "
+            "WHERE m.class_id=? AND m.conversation_id=? ORDER BY m.id DESC LIMIT ? OFFSET ?",
+            (actor["class_id"], conversation_id, limit, offset),
+        )
+        messages = [dict(row) for row in rows]
+        for message in messages:
+            message["citations"] = (
+                json.loads(message["citations"]) if message["role"] == "assistant" else []
+            )
+            message["degraded"] = bool(message["degraded"])
+        return {**conversation, "messages": messages[::-1]}
+
+
+def _prior_run(connection, conversation_id, message_id, digest):
+    row = connection.execute(
+        "SELECT r.*,m.id AS assistant_message_id,m.content FROM conversation_runs r "
+        "JOIN conversation_messages m ON m.run_id=r.id AND m.role='assistant' "
+        "WHERE r.conversation_id=? AND r.client_message_id=?",
+        (conversation_id, message_id),
+    ).fetchone()
+    if row:
+        if row["content_hash"] != digest or row["status"] != "completed":
+            raise _conflict("消息编号冲突，请刷新会话或使用新编号")
+        return dict(row)
+    active = connection.execute(
+        "SELECT 1 FROM conversation_runs WHERE conversation_id=? AND status='streaming'",
+        (conversation_id,),
+    ).fetchone()
+    if active:
+        raise _conflict("本会话有正在生成的消息")
+    return None
+
+
+def prepare_conversation(session_id, conversation_id, message_id, digest):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id)
+        conversation = _conversation(connection, actor, conversation_id)
+        _recover_expired(connection, conversation_id)
+        replay = _prior_run(connection, conversation_id, message_id, digest)
+        if replay:
+            return {"replay": replay}
+        skill = get_skill(actor["class_id"], conversation["skill_id"])
+        if not skill["enabled"]:
+            raise _conflict("此会话的技能已停用，请新建会话")
+        rows = connection.execute(
+            "SELECT m.role,m.content FROM conversation_messages m "
+            "JOIN conversation_runs r ON r.id=m.run_id "
+            "WHERE m.class_id=? AND m.conversation_id=? AND r.status='completed' "
+            "ORDER BY m.id DESC LIMIT 20",
+            (actor["class_id"], conversation_id),
+        )
+        history = [dict(row) for row in rows][::-1]
+        return {"prompt": read_prompt(actor["class_id"]), "skill": skill, "history": history}
+
+
+def reserve_conversation(
+    session_id, conversation_id, message_id, digest, question, setup, citations, degraded, event_id
+):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id)
+        conversation = _conversation(connection, actor, conversation_id)
+        replay = _prior_run(connection, conversation_id, message_id, digest)
+        if replay:
+            return replay, True
+        current = get_skill(actor["class_id"], conversation["skill_id"])
+        if not current["enabled"]:
+            raise _conflict("此会话的技能已停用，请新建会话")
+        skill, prompt = setup["skill"], setup["prompt"]
+        now = utc_now()
+        started_at = time.time()
+        created = connection.execute(
+            "INSERT INTO conversation_runs(class_id,conversation_id,client_message_id,content_hash,"
+            "event_id,session_id,status,lease_until,started_at,created_at,prompt_version,skill_id,"
+            "skill_version,citations,degraded) VALUES (?,?,?,?,?,?,'streaming',?,?,?,?,?,?,?,?)",
+            (
+                actor["class_id"],
+                conversation_id,
+                message_id,
+                digest,
+                event_id,
+                session_id,
+                started_at + 30,
+                started_at,
+                now,
+                prompt["version"],
+                skill["id"],
+                skill["version"],
+                json.dumps(citations, ensure_ascii=False),
+                degraded,
+            ),
+        )
+        run_id = created.lastrowid
+        values = (actor["class_id"], conversation_id, run_id)
+        connection.execute(
+            "INSERT INTO conversation_messages(class_id,conversation_id,run_id,role,content,"
+            "status,created_at) VALUES (?,?,?,'user',?,'completed',?)",
+            (*values, question, now),
+        )
+        assistant = connection.execute(
+            "INSERT INTO conversation_messages(class_id,conversation_id,run_id,role,content,"
+            "status,created_at) VALUES (?,?,?,'assistant','','streaming',?)",
+            (*values, now),
+        )
+        connection.execute(
+            "UPDATE conversations SET updated_at=? WHERE id=?",
+            (now, conversation_id),
+        )
+        record_operation(
+            event_id,
+            actor,
+            "conversations.send",
+            f"conversation:{conversation_id}",
+            0,
+            commit=False,
+            skill_id=skill["id"],
+        )
+        return {
+            "id": run_id,
+            "assistant_message_id": assistant.lastrowid,
+            "started_at": started_at,
+            "conversation_id": conversation_id,
+            "prompt_version": prompt["version"],
+            "skill_id": skill["id"],
+            "skill_version": skill["version"],
+            "degraded": degraded,
+        }, False
+
+
+def _authorize_run(connection, run_id, session_id):
+    actor = _lesson_actor(session_id)
+    authorized = connection.execute(
+        "SELECT 1 FROM conversation_runs r JOIN conversations c ON c.id=r.conversation_id "
+        "WHERE r.id=? AND r.session_id=? AND r.class_id=? AND c.class_id=r.class_id "
+        "AND c.owner_id=?",
+        (run_id, session_id, actor["class_id"], actor["id"]),
+    ).fetchone()
+    if authorized is None:
+        raise ApiError(code=1100, message="会话身份已失效", status=401)
+
+
+def renew_conversation(run_id, session_id):
+    with _write_transaction() as connection:
+        _authorize_run(connection, run_id, session_id)
+        now = time.time()
+        return (
+            connection.execute(
+                "UPDATE conversation_runs SET lease_until=? WHERE id=? AND session_id=? "
+                "AND status='streaming' AND lease_until>?",
+                (now + 30, run_id, session_id, now),
+            ).rowcount
+            == 1
+        )
+
+
+def finish_conversation(run_id, status, code, content, usage=None):
+    with _write_transaction() as connection:
+        return _finalize_run(connection, run_id, status, code, content, usage)
+
+
+def _finalize_run(connection, run_id, status, code, content, usage):
+    row = connection.execute(
+        "SELECT * FROM conversation_runs WHERE id=? AND status='streaming'",
+        (run_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    if status == "completed":
+        _authorize_run(connection, run_id, row["session_id"])
+        if row["lease_until"] <= time.time():
+            return None
+    duration = max(0, round((time.time() - row["started_at"]) * 1000, 2))
+    connection.execute(
+        "UPDATE conversation_runs SET status=?,usage=?,duration_ms=? WHERE id=?",
+        (status, json.dumps(usage) if usage is not None else None, duration, run_id),
+    )
+    connection.execute(
+        "UPDATE conversation_messages SET content=?,status=? WHERE run_id=? AND role='assistant'",
+        (content, status, run_id),
+    )
+    _finish_operation(
+        connection,
+        row["event_id"],
+        None,
+        "conversations.send",
+        code,
+        duration,
+        usage,
+        f"conversation:{row['conversation_id']}",
+    )
+    return duration
+
+
+def _recover_expired(connection, conversation_id=None):
+    rows = connection.execute(
+        "SELECT id FROM conversation_runs WHERE status='streaming' AND lease_until<=? "
+        "AND (? IS NULL OR conversation_id=?)",
+        (time.time(), conversation_id, conversation_id),
+    ).fetchall()
+    for row in rows:
+        _finalize_run(connection, row["id"], "interrupted", 499, "", None)
