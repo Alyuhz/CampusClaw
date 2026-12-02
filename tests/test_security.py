@@ -270,7 +270,9 @@ def test_security_backup_restore_and_repeat_migration(app, client, login, tmp_pa
     with restored_app.app_context():
         assert len(db.list_materials("class-a")) == 1
         assert db.get_db().execute("SELECT count(*) FROM operation_logs").fetchone()[0] == before
-        assert db.get_db().execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 4
+        assert {
+            row["version"] for row in db.get_db().execute("SELECT version FROM schema_migrations")
+        } == {p.name for p in db.MIGRATIONS_DIR.glob("*.sql")}
 
 
 def test_parallel_initial_migration_is_safe(app, tmp_path):
@@ -283,7 +285,13 @@ def test_parallel_initial_migration_is_safe(app, tmp_path):
     def initialize(_):
         instance = create_app({**app.config, "DATABASE_PATH": target})
         with instance.app_context():
-            return db.get_db().execute("SELECT count(*) FROM schema_migrations").fetchone()[0]
+            return {
+                row["version"]
+                for row in db.get_db().execute("SELECT version FROM schema_migrations")
+            }
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-        assert list(executor.map(initialize, range(2))) == [4, 4]
+        assert (
+            list(executor.map(initialize, range(2)))
+            == [{p.name for p in db.MIGRATIONS_DIR.glob("*.sql")}] * 2
+        )

@@ -56,12 +56,26 @@
             <label>简介<input id="skill-description" maxlength="200"></label>
             <label>触发词<input id="skill-terms" maxlength="120"></label>
             <label>引导说明<textarea id="skill-instructions" rows="3" maxlength="2000" required></textarea></label>
+            <div id="mcp-skill-tools"></div>
             <label class="check-label"><input id="skill-enabled" type="checkbox" checked> 启用技能</label>
             <button>保存技能</button>
             </fieldset>
           </form>
           </div>
           <p role="status" id="guidance-status"></p>
+          <section class="card editor-card" id="mcp-settings">
+            <h2>工具服务</h2>
+            <form id="mcp-register">
+              <label>服务名称<input name="name" placeholder="campus-tools" maxlength="32" required></label>
+              <label>Base URL<input name="base_url" type="url" value="http://mcp-demo:8090" required></label>
+              <button>登记服务</button>
+            </form>
+            <p id="mcp-status" role="status"></p>
+            <ul id="mcp-servers"></ul>
+            <h3>调用记录</h3>
+            <button id="mcp-refresh" type="button">刷新记录</button>
+            <ul id="mcp-records"></ul>
+          </section>
         </details>
         <section class="card" id="guided-chat">
           <div class="chat-layout">
@@ -126,6 +140,7 @@
       </section>
     </main>
     <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script src="{{ url_for('static', filename='mcp-settings.js') }}"></script>
     <script src="{{ url_for('static', filename='guided-chat.js') }}"></script>
     <script src="{{ url_for('static', filename='workspace-nav.js') }}"></script>
   </body>

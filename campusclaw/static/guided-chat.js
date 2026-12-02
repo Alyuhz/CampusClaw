@@ -21,6 +21,7 @@
     $("skill-terms").value = item?.trigger_terms || "";
     $("skill-instructions").value = item?.instructions || "";
     $("skill-enabled").checked = item?.enabled ?? true;
+    document.dispatchEvent(new CustomEvent("mcp:skill-selected", { detail: item?.tools || [] }));
   }
 
   async function loadSkills(session = chat.login) {
@@ -166,6 +167,7 @@
     const user = addMessage({ role: "user", content: question });
     const assistant = addMessage({ role: "assistant", content: "", status: "streaming" });
     let started = false;
+    let toolStatus = "";
     status("正在检索本班资料…");
     try {
       const csrf = await fetch("/api/v1/auth/csrf", { headers, signal: abort.signal });
@@ -182,13 +184,19 @@
       await consume(response, (kind, data) => {
         if (chat.stream !== abort) return;
         if (kind === "meta") {
-          assistant.state.textContent = data.degraded ? "本地引导模式 · 生成中" : "生成中";
+          if (data.tools?.length) {
+            toolStatus = " · " + data.tools.map(({tool, status}) =>
+              `${tool} ${{success: "成功", denied: "被拒", error: "出错"}[status] || status}`
+            ).join("，");
+          }
+          assistant.state.textContent = (data.degraded ? "本地引导模式 · 生成中" : "生成中") + toolStatus;
         } else if (kind === "citations") {
           addReferences(assistant.refs, data.items);
         } else if (kind === "delta") {
           assistant.text.append(document.createTextNode(data.text));
         } else if (kind === "done") {
-          assistant.state.textContent = "已完成";
+          assistant.state.textContent = "已完成" + toolStatus;
+          document.dispatchEvent(new Event("mcp:chat-completed"));
           status("");
         } else if (kind === "error") {
           assistant.state.textContent = data.status === "interrupted" ? "已停止" : "生成失败";
@@ -262,7 +270,10 @@
     const item = chat.skills.find((skill) => String(skill.id) === $("skill-edit").value);
     const body = { name: $("skill-name").value, description: $("skill-description").value,
       trigger_terms: $("skill-terms").value, instructions: $("skill-instructions").value,
-      enabled: $("skill-enabled").checked };
+      enabled: $("skill-enabled").checked,
+      tools: ["knowledge_search", ...Array.from(
+        $("mcp-skill-tools").querySelectorAll("input:checked"), (input) => input.value
+      )] };
     if (item) body.expected_version = item.version;
     $("skill-fields").disabled = true;
     try {
