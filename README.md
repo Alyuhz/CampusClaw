@@ -282,3 +282,19 @@ make image
 教师登录后可管理本班提示词和解题技能。学生选择技能新建私人会话，逐段收到来自本班教材的解题提示和引用。单次问答仍在原入口。未配置模型密钥时显示本地引导模式。
 
 打开应用的 `/swagger/` 试调接口，查看 `/openapi.json` 获取合同。使用项目虚拟环境执行 `.venv/bin/python apitest/run_all.py` 生成本机 HTML 报告。操作与验收详见 [使用说明](docs/guided-assistant/README.md)。
+
+### 解题助手的 MCP 工具服务
+
+在本机 `.env` 将 `MCP_AUTH_TOKEN` 设为团队自己生成的随机值。现有
+`docker compose up -d --build` 同时启动内部工具服务 `mcp-demo`，应用与工具服务共用
+运行时注入的令牌。此服务没有宿主机端口映射。默认允许登记的地址为
+`http://mcp-demo:8090`。自定义环境可以通过 `MCP_BASE_URL` 设置唯一允许的服务地址。
+
+用教师账号进入「解题助手 → 教师配置 → 工具服务」，登记 `campus-tools` 后点击「连接」。
+看到 `formula_hint` 与 `unit_convert` 后，在解题技能中勾选需要的工具并保存。
+启用模型且本班检索命中时，模型可在声明范围内选择工具。工具结果会显示在本轮回复状态中，
+教师可刷新调用记录。断开后，已绑定的工具会被拒绝，已有资料仍可以用于引导。
+
+`MCP_MAX_ROUNDS` 默认为 2，可调为 1。 `MCP_MAX_CALLS` 默认为 3，可调为 1 或 2。
+工具管理 API 可在 `/swagger/` 查看。独立测试使用本机临时 HTTP 服务和模型替身，
+运行 `make check` 或 `python apitest/run_all.py` 可查看脱敏报告。

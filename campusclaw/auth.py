@@ -65,6 +65,9 @@ def protect_api() -> None:
                 "guidance.update_prompt",
                 "guidance.create_skill",
                 "guidance.update_skill",
+                "mcp.register",
+                "mcp.connect",
+                "mcp.disconnect",
             }
             and g.user["role"] != "teacher"
         ):

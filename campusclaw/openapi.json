@@ -2672,12 +2672,11 @@
                                 "type": "array",
                                 "items": {
                                   "type": "string",
-                                  "enum": [
-                                    "knowledge_search"
-                                  ]
+                                  "pattern": "^(knowledge_search|[a-z][a-z0-9_]*@[a-z][a-z0-9-]*)$"
                                 },
                                 "minItems": 1,
-                                "maxItems": 1
+                                "maxItems": 3,
+                                "description": "保留 knowledge_search，可绑定最多两个本班已连接的 MCP 工具。"
                               }
                             },
                             "required": [
@@ -2825,12 +2824,11 @@
                           "type": "array",
                           "items": {
                             "type": "string",
-                            "enum": [
-                              "knowledge_search"
-                            ]
+                            "pattern": "^(knowledge_search|[a-z][a-z0-9_]*@[a-z][a-z0-9-]*)$"
                           },
                           "minItems": 1,
-                          "maxItems": 1
+                          "maxItems": 3,
+                          "description": "保留 knowledge_search，可绑定最多两个本班已连接的 MCP 工具。"
                         }
                       },
                       "required": [
@@ -3053,12 +3051,11 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": [
-                        "knowledge_search"
-                      ]
+                      "pattern": "^(knowledge_search|[a-z][a-z0-9_]*@[a-z][a-z0-9-]*)$"
                     },
                     "minItems": 1,
-                    "maxItems": 1
+                    "maxItems": 3,
+                    "description": "保留 knowledge_search，可绑定最多两个本班已连接的 MCP 工具。"
                   }
                 },
                 "required": [
@@ -3140,12 +3137,11 @@
                           "type": "array",
                           "items": {
                             "type": "string",
-                            "enum": [
-                              "knowledge_search"
-                            ]
+                            "pattern": "^(knowledge_search|[a-z][a-z0-9_]*@[a-z][a-z0-9-]*)$"
                           },
                           "minItems": 1,
-                          "maxItems": 1
+                          "maxItems": 3,
+                          "description": "保留 knowledge_search，可绑定最多两个本班已连接的 MCP 工具。"
                         }
                       },
                       "required": [
@@ -3373,12 +3369,11 @@
                           "type": "array",
                           "items": {
                             "type": "string",
-                            "enum": [
-                              "knowledge_search"
-                            ]
+                            "pattern": "^(knowledge_search|[a-z][a-z0-9_]*@[a-z][a-z0-9-]*)$"
                           },
                           "minItems": 1,
-                          "maxItems": 1
+                          "maxItems": 3,
+                          "description": "保留 knowledge_search，可绑定最多两个本班已连接的 MCP 工具。"
                         }
                       },
                       "required": [
@@ -3637,12 +3632,11 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": [
-                        "knowledge_search"
-                      ]
+                      "pattern": "^(knowledge_search|[a-z][a-z0-9_]*@[a-z][a-z0-9-]*)$"
                     },
                     "minItems": 1,
-                    "maxItems": 1
+                    "maxItems": 3,
+                    "description": "保留 knowledge_search，可绑定最多两个本班已连接的 MCP 工具。"
                   }
                 },
                 "required": [
@@ -4398,7 +4392,7 @@
       "post": {
         "operationId": "sendMessage",
         "summary": "流式解题引导",
-        "description": "请求 Accept: text/event-stream。流开始前错误为 JSON。开始后事件依次为 meta、citations、delta（可多条）、done。中途失败发送唯一 error 事件而非 done，已发 HTTP 200 不变。事件 id 递增，data 为 JSON，注释为心跳。delta.text 拼接即落库内容，done 提供 message_id、usage、duration_ms，且仅落库后发送。error 包含 status、http_status、code、message。 登录取得 csrf_binding Cookie。每次写入前 GET /api/v1/auth/csrf，以新令牌作为 X-CSRF-Token。 首个引导单元限时 15 秒，总生成限时 90 秒。",
+        "description": "请求 Accept: text/event-stream。流开始前错误为 JSON。开始后事件依次为 meta、citations、delta（可多条）、done。中途失败发送唯一 error 事件而非 done，已发 HTTP 200 不变。事件 id 递增，data 为 JSON，注释为心跳。delta.text 拼接即落库内容，done 提供 message_id、usage、duration_ms，且仅落库后发送。error 包含 status、http_status、code、message。 登录取得 csrf_binding Cookie。每次写入前 GET /api/v1/auth/csrf，以新令牌作为 X-CSRF-Token。 首个引导单元限时 15 秒，总生成限时 90 秒。\n启用 MCP 时，首个正文 delta 前会追加 meta 更新，tools 含 tool 与 success/denied/error 状态。重放使用原调用状态。",
         "tags": [
           "会话"
         ],
@@ -4629,6 +4623,1035 @@
                   "content",
                   "client_message_id"
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers": {
+      "get": {
+        "operationId": "listMcpServers",
+        "summary": "列出本班工具服务",
+        "tags": [
+          "MCP"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "base_url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "connected": {
+                                "type": "boolean"
+                              },
+                              "has_token": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "base_url",
+                              "connected",
+                              "has_token"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "items"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "无权执行此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1204,
+                  "message": "无权执行此操作",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "registerMcpServer",
+        "summary": "登记工具服务",
+        "tags": [
+          "MCP"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "base_url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "has_token": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "base_url",
+                        "connected",
+                        "has_token"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "无权执行此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1204,
+                  "message": "无权执行此操作",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "400": {
+            "description": "名称或地址无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "名称重复",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "non-idempotent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "base_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "base_url"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers/{server_id}": {
+      "get": {
+        "operationId": "getMcpServer",
+        "summary": "查看本班工具服务",
+        "tags": [
+          "MCP"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "base_url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "has_token": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "base_url",
+                        "connected",
+                        "has_token"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "无权执行此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1204,
+                  "message": "无权执行此操作",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "404": {
+            "description": "工具服务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers/{server_id}/connect": {
+      "post": {
+        "operationId": "connectMcpServer",
+        "summary": "握手并发现工具",
+        "tags": [
+          "MCP"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "base_url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "has_token": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "base_url",
+                        "connected",
+                        "has_token"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "无权执行此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1204,
+                  "message": "无权执行此操作",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "404": {
+            "description": "工具服务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态已变化",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1500,
+                  "message": "依赖暂不可用",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          }
+        },
+        "x-idempotency": "repeatable"
+      }
+    },
+    "/api/v1/mcp/servers/{server_id}/disconnect": {
+      "post": {
+        "operationId": "disconnectMcpServer",
+        "summary": "断开并清空工具目录",
+        "tags": [
+          "MCP"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "base_url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "has_token": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "base_url",
+                        "connected",
+                        "has_token"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "无权执行此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1204,
+                  "message": "无权执行此操作",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "404": {
+            "description": "工具服务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "repeatable"
+      }
+    },
+    "/api/v1/mcp/servers/{server_id}/tools": {
+      "get": {
+        "operationId": "listMcpTools",
+        "summary": "列出已发现的工具",
+        "tags": [
+          "MCP"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "inputSchema": {
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "description",
+                              "inputSchema"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "items"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "无权执行此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1204,
+                  "message": "无权执行此操作",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "404": {
+            "description": "工具服务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/call-records": {
+      "get": {
+        "operationId": "listMcpCalls",
+        "summary": "查询本班调用记录",
+        "tags": [
+          "MCP"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tool_ref": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "success",
+                                  "denied",
+                                  "error"
+                                ]
+                              },
+                              "actor_id": {
+                                "type": "integer"
+                              },
+                              "conversation_id": {
+                                "type": "integer"
+                              },
+                              "run_id": {
+                                "type": "integer"
+                              },
+                              "round": {
+                                "type": "integer"
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "tool_ref",
+                              "status",
+                              "actor_id",
+                              "conversation_id",
+                              "run_id",
+                              "round",
+                              "created_at"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "items"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "无权执行此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1204,
+                  "message": "无权执行此操作",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "400": {
+            "description": "limit 无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }

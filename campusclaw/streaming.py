@@ -170,7 +170,7 @@ class ModelSource:
                 pass
 
 
-def open_source(question, setup, citations):
+def model_payload(question, setup, citations):
     config = current_app.config
     history = setup["history"]
     # Clip from the oldest end and never reuse failed turns.
@@ -183,7 +183,7 @@ def open_source(question, setup, citations):
         {"question": question, "history": history_text, "evidence": citations},
         ensure_ascii=False,
     )
-    payload = {
+    return {
         "model": config["GLM_MODEL"],
         "temperature": config["GLM_TEMPERATURE"],
         "stream": True,
@@ -195,6 +195,13 @@ def open_source(question, setup, citations):
             },
         ],
     }
+
+
+def open_source(question, setup, citations, tool_messages=None):
+    config = current_app.config
+    payload = model_payload(question, setup, citations)
+    if tool_messages:
+        payload["messages"].extend(tool_messages)
     request = urllib.request.Request(
         "https://open.bigmodel.cn/api/paas/v4/chat/completions",
         data=json.dumps(payload, ensure_ascii=False).encode(),

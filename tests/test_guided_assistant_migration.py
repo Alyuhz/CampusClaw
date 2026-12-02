@@ -26,6 +26,8 @@ def test_existing_database_upgrade_and_isolated_rollback(app, tmp_path, monkeypa
     teacher, token = identity(old, "teacher-a")
     assert upload_material(teacher, token, "旧教材", "方程方法").status_code == 201
     tables = [
+        "mcp_call_records",
+        "mcp_servers",
         "conversation_messages",
         "conversation_runs",
         "conversations",
@@ -40,7 +42,8 @@ def test_existing_database_upgrade_and_isolated_rollback(app, tmp_path, monkeypa
             for table in tables:
                 connection.execute(f"DROP TABLE {table}")
             connection.execute(
-                "DELETE FROM schema_migrations WHERE version='004_guided_conversations.sql'"
+                "DELETE FROM schema_migrations WHERE version IN (?, ?)",
+                ("004_guided_conversations.sql", "005_mcp.sql"),
             )
             assert db.list_materials("class-a")[0]["title"] == "旧教材"
 
@@ -49,6 +52,7 @@ def test_existing_database_upgrade_and_isolated_rollback(app, tmp_path, monkeypa
     upgraded = create_app(config)
     with upgraded.app_context():
         assert db.ready_for_traffic()
+        assert db.list_mcp_servers("class-a") == []
         assert db.read_prompt("class-a")["version"] == 1
         assert db.list_skills("class-a", False)[0]["name"] == "解题引导"
         assert db.list_materials("class-a")[0]["title"] == "旧教材"
