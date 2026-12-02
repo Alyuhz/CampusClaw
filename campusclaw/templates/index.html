@@ -41,13 +41,16 @@
           <div class="settings-grid">
           <form class="card editor-card" id="prompt-form">
             <h2>班级提示词</h2>
+            <fieldset id="prompt-fields" class="editor-fields" disabled>
             <p class="muted" id="prompt-help">告诉助手如何追问、如何给出下一步提示。</p>
             <label class="sr-only" for="class-prompt">班级提示词正文</label>
             <textarea id="class-prompt" rows="8" maxlength="2000" aria-describedby="prompt-help" required></textarea>
             <div class="editor-footer"><small id="prompt-length">0 / 2000</small><button>保存提示词</button></div>
+            </fieldset>
           </form>
           <form class="card editor-card" id="skill-form">
             <h2>解题技能</h2>
+            <fieldset id="skill-fields" class="editor-fields" disabled>
             <label>编辑技能<select id="skill-edit"></select></label>
             <label>名称<input id="skill-name" maxlength="32" required></label>
             <label>简介<input id="skill-description" maxlength="200"></label>
@@ -55,6 +58,7 @@
             <label>引导说明<textarea id="skill-instructions" rows="3" maxlength="2000" required></textarea></label>
             <label class="check-label"><input id="skill-enabled" type="checkbox" checked> 启用技能</label>
             <button>保存技能</button>
+            </fieldset>
           </form>
           </div>
           <p role="status" id="guidance-status"></p>

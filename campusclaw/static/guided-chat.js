@@ -239,8 +239,9 @@
   $("skill-edit").addEventListener("change", showSkill);
   $("prompt-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!chat.prompt) return;
+    if (!chat.prompt || $("prompt-fields").disabled) return;
     const session = chat.login;
+    $("prompt-fields").disabled = true;
     try {
       const saved = await request(paths.prompt, { method: "PUT",
         body: { expected_version: chat.prompt.version, body: $("class-prompt").value } });
@@ -249,17 +250,21 @@
       configStatus("提示词已保存 · 版本 " + chat.prompt.version);
     } catch (error) {
       if (session === chat.login) configStatus(error.message);
+    } finally {
+      if (session === chat.login) $("prompt-fields").disabled = false;
     }
   });
 
   $("skill-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if ($("skill-fields").disabled) return;
     const session = chat.login;
     const item = chat.skills.find((skill) => String(skill.id) === $("skill-edit").value);
     const body = { name: $("skill-name").value, description: $("skill-description").value,
       trigger_terms: $("skill-terms").value, instructions: $("skill-instructions").value,
       enabled: $("skill-enabled").checked };
     if (item) body.expected_version = item.version;
+    $("skill-fields").disabled = true;
     try {
       const saved = await request(item ? paths.skills + "/" + item.id : paths.skills,
         { method: item ? "PUT" : "POST", body });
@@ -271,6 +276,8 @@
       configStatus("技能已保存 · 版本 " + saved.version);
     } catch (error) {
       if (session === chat.login) configStatus(error.message);
+    } finally {
+      if (session === chat.login) $("skill-fields").disabled = false;
     }
   });
 
@@ -280,24 +287,30 @@
     $("guidance-settings").classList.toggle("hidden", !teacher);
     await select(null);
     loadList().catch((error) => { if (session === chat.login) status(error.message); });
-    loadSkills(session).catch((error) => { if (session === chat.login) status(error.message); });
+    const skills = loadSkills(session);
     if (teacher) {
       configStatus("正在载入配置…");
       try {
-        const prompt = await request(paths.prompt);
+        const [prompt] = await Promise.all([request(paths.prompt), skills]);
         if (session !== chat.login) return;
         chat.prompt = prompt;
         $("class-prompt").value = prompt.body;
         document.dispatchEvent(new Event("guidance:loaded"));
+        $("prompt-fields").disabled = false;
+        $("skill-fields").disabled = false;
         configStatus("");
       } catch (error) {
         if (session === chat.login) configStatus(error.message);
       }
+    } else {
+      skills.catch((error) => { if (session === chat.login) status(error.message); });
     }
   });
   document.addEventListener("workspace:closed", () => {
     chat.login += 1;
     chat.prompt = null;
+    $("prompt-fields").disabled = true;
+    $("skill-fields").disabled = true;
     $("guidance-settings").open = false;
     chat.skills = [];
     chat.chats = [];
