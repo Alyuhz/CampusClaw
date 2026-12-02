@@ -3,11 +3,12 @@ import json
 import queue
 import re
 import time
+from threading import Event, Thread
 from uuid import UUID
 
 from flask import Blueprint, Response, current_app, g, request
 
-from . import db, streaming
+from . import db, mcp_orchestration, streaming
 from .auth import auth_required
 from .guidance import invalid, json_fields, positive, string
 from .http import ApiError, api_response
@@ -67,6 +68,7 @@ def meta(run, replayed):
         "run_id": run["id"],
         "degraded": bool(run["degraded"]),
         "replayed": replayed,
+        **({"tools": json.loads(run["mcp_events"])} if run.get("mcp_events") else {}),
     }
 
 
@@ -151,14 +153,17 @@ def send(conversation_id):
         g.audit_operation = "conversations.replay"
         return replay(run)
     started = time.monotonic()
+    refs = [item for item in setup["skill"]["tools"] if item != "knowledge_search"]
     try:
-        source = streaming.open_source(content, setup, citations) if model else None
+        source = streaming.open_source(content, setup, citations) if model and not refs else None
     except ApiError as error:
         db.finish_conversation(run["id"], "failed", error.status, "")
         g.audit_operation = "conversations.preflight_failed"
         raise
     g.deferred_finalization = True
     stream = ConversationStream(run, session_id, event_id, content, visible_citations, source)
+    if refs:
+        stream.tool_request = (refs, setup, citations, model)
     result = response(stream.events(started))
     result.call_on_close(stream.close)
     return result
@@ -175,6 +180,8 @@ class ConversationStream:
         self.parts = []
         self.sequence = 0
         self.terminal = False
+        self.tool_request = None
+        self.cancelled = Event()
         self.app = current_app._get_current_object()
 
     def emit(self, event, data):
@@ -195,6 +202,7 @@ class ConversationStream:
         return duration, usage
 
     def close(self):
+        self.cancelled.set()
         if self.source is not None:
             self.source.close()
         try:
@@ -210,6 +218,45 @@ class ConversationStream:
             if not db.renew_conversation(self.run["id"], self.session_id):
                 raise db._conflict("会话生成已结束")
 
+    def tool_phase(self):
+        refs, setup, citations, model = self.tool_request
+        run = mcp_orchestration.ToolRun(self.run, self.session_id, refs, self.cancelled)
+        result = queue.Queue(maxsize=1)
+
+        def work():
+            try:
+                with self.app.app_context():
+                    messages = mcp_orchestration.orchestrate(
+                        run, self.question, setup, citations, model
+                    )
+                    if model and not self.cancelled.is_set():
+                        try:
+                            self.source = streaming.open_source(
+                                self.question, setup, citations, messages
+                            )
+                        except ApiError:
+                            self.source = None
+                        if self.cancelled.is_set() and self.source is not None:
+                            self.source.close()
+                result.put(None)
+            except Exception as error:
+                result.put(error)
+
+        Thread(target=work, daemon=True, name="campusclaw-tools").start()
+        deadline = time.monotonic() + 32
+        while time.monotonic() < deadline:
+            try:
+                error = result.get(timeout=5)
+            except queue.Empty:
+                self.renew()
+                yield ": heartbeat\n\n"
+                continue
+            if error is not None:
+                raise error
+            yield self.emit("meta", {**meta(self.run, False), "tools": run.events})
+            return
+        raise streaming.model_error()
+
     def events(self, started):
         heartbeat_at = started + 5
         fallback = iter(streaming.fallback(self.question, self.citations))
@@ -218,6 +265,10 @@ class ConversationStream:
             self.renew()
             yield self.emit("meta", meta(self.run, False))
             yield self.emit("citations", {"items": self.citations})
+            if self.tool_request:
+                yield from self.tool_phase()
+                started = time.monotonic()
+                heartbeat_at = started + 5
             while True:
                 now = time.monotonic()
                 timeout_at = started + (90 if self.parts else 15)

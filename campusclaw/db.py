@@ -14,6 +14,7 @@ from flask import Flask, current_app, g
 from werkzeug.security import generate_password_hash
 
 from .http import ApiError, not_found
+from .mcp_contract import split_reference
 
 MIGRATIONS_DIR = Path(__file__).with_name("migrations")
 
@@ -718,11 +719,12 @@ def save_skill(session_id: str, config: dict, skill_id=None, expected_version=No
     with _write_transaction() as connection:
         actor = _lesson_actor(session_id, teacher=True)
         class_id = actor["class_id"]
-        if config.get("tools") != ["knowledge_search"] or config.get("type") != "problem-guidance":
+        if config.get("type") != "problem-guidance":
             raise ApiError(code=1101, message="技能类型或工具无效", status=400)
         previous = None if skill_id is None else get_skill(class_id, skill_id)
         if previous and previous["version"] != expected_version:
             raise _conflict("技能已更新，请重新读取")
+        _validate_skill_tools(class_id, config.get("tools"))
         collision = connection.execute(
             "SELECT id FROM guidance_skills WHERE class_id=? AND name=? AND id!=?",
             (class_id, config["name"], skill_id or 0),
@@ -998,3 +1000,161 @@ def _recover_expired(connection, conversation_id=None):
     ).fetchall()
     for row in rows:
         _finalize_run(connection, row["id"], "interrupted", 499, "", None)
+
+
+def _mcp_missing():
+    return ApiError(code=1304, message="工具服务不存在", status=404)
+
+
+def _mcp_server(connection, class_id, server_id):
+    row = connection.execute(
+        "SELECT * FROM mcp_servers WHERE class_id=? AND id=?", (class_id, server_id)
+    ).fetchone()
+    if row is None:
+        raise _mcp_missing()
+    return dict(row)
+
+
+def mcp_server(class_id, server_id):
+    return _mcp_server(get_db(), class_id, server_id)
+
+
+def list_mcp_servers(class_id):
+    return [
+        dict(row)
+        for row in get_db().execute(
+            "SELECT * FROM mcp_servers WHERE class_id=? ORDER BY name, id", (class_id,)
+        )
+    ]
+
+
+def register_mcp_server(session_id, name, base_url):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        try:
+            row = connection.execute(
+                "INSERT INTO mcp_servers(class_id,name,base_url,created_at) VALUES (?,?,?,?)",
+                (actor["class_id"], name, base_url, utc_now()),
+            )
+        except sqlite3.IntegrityError as error:
+            raise _conflict("本班已存在同名工具服务") from error
+        return _mcp_server(connection, actor["class_id"], row.lastrowid)
+
+
+def reset_mcp_server(session_id, server_id):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        row = _mcp_server(connection, actor["class_id"], server_id)
+        connection.execute(
+            "UPDATE mcp_servers SET generation=generation+1, connected=0, tools='[]' "
+            "WHERE class_id=? AND id=?",
+            (actor["class_id"], server_id),
+        )
+        return {**row, "generation": row["generation"] + 1, "connected": 0, "tools": "[]"}
+
+
+def connect_mcp_server(session_id, server, tools):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        row = _mcp_server(connection, actor["class_id"], server["id"])
+        if row["generation"] != server["generation"]:
+            raise _conflict("工具服务状态已变化")
+        connection.execute(
+            "UPDATE mcp_servers SET tools=?, connected=1 WHERE id=? AND class_id=?",
+            (json.dumps(tools, ensure_ascii=False), row["id"], actor["class_id"]),
+        )
+        return _mcp_server(connection, actor["class_id"], row["id"])
+
+
+def resolve_mcp_reference(class_id, reference):
+    parts = split_reference(reference)
+    if parts is None:
+        return None, None
+    tool, server = parts
+    row = (
+        get_db()
+        .execute("SELECT * FROM mcp_servers WHERE class_id=? AND name=?", (class_id, server))
+        .fetchone()
+    )
+    if row is None:
+        return None, None
+    declaration = next((entry for entry in json.loads(row["tools"]) if entry["name"] == tool), None)
+    return dict(row), declaration
+
+
+def _validate_skill_tools(class_id, tools):
+    if (
+        not isinstance(tools, list)
+        or not 1 <= len(tools) <= 3
+        or any(not isinstance(tool, str) for tool in tools)
+        or len(set(tools)) != len(tools)
+        or "knowledge_search" not in tools
+    ):
+        raise ApiError(code=1101, message="技能工具无效", status=400)
+    for reference in tools:
+        if reference == "knowledge_search":
+            continue
+        server, declaration = resolve_mcp_reference(class_id, reference)
+        if not server or not server["connected"] or not declaration:
+            raise ApiError(code=1101, message="工具引用无效或服务未连接", status=400)
+
+
+def list_mcp_records(class_id, limit):
+    return [
+        dict(row)
+        for row in get_db().execute(
+            "SELECT tool_ref,status,actor_id,conversation_id,run_id,round,created_at "
+            "FROM mcp_call_records WHERE class_id=? ORDER BY created_at DESC,id DESC LIMIT ?",
+            (class_id, limit),
+        )
+    ]
+
+
+def mcp_run_actor(run_id, session_id):
+    connection = get_db()
+    _authorize_run(connection, run_id, session_id)
+    row = connection.execute(
+        "SELECT status,lease_until FROM conversation_runs WHERE id=?", (run_id,)
+    ).fetchone()
+    if row["status"] != "streaming" or row["lease_until"] <= time.time():
+        raise _conflict("会话生成已结束")
+    return _lesson_actor(session_id)
+
+
+def record_mcp_attempt(run, session_id, server, reference, status, round_no, attempt, events):
+    with _write_transaction() as connection:
+        actor = mcp_run_actor(run["id"], session_id)
+        current = None
+        if server is not None:
+            current = connection.execute(
+                "SELECT name,generation FROM mcp_servers WHERE id=? AND class_id=?",
+                (server["id"], actor["class_id"]),
+            ).fetchone()
+        if current is None or current["name"] != server["name"]:
+            status = "denied"
+        else:
+            if current["generation"] != server["generation"]:
+                status = "denied"
+            connection.execute(
+                "INSERT INTO mcp_call_records"
+                "(class_id, run_id, conversation_id, actor_id, attempt, round, "
+                "tool_ref, status, created_at)"
+                "VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(run_id,attempt) DO NOTHING",
+                (
+                    actor["class_id"],
+                    run["id"],
+                    run["conversation_id"],
+                    actor["id"],
+                    attempt,
+                    round_no,
+                    reference,
+                    status,
+                    utc_now(),
+                ),
+            )
+        events.append({"tool": reference, "status": status})
+        connection.execute(
+            "UPDATE conversation_runs SET mcp_events=? WHERE id=?",
+            (json.dumps(events), run["id"]),
+        )
+        return status

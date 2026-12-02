@@ -52,3 +52,6 @@ def login(client) -> Callable[[str], dict[str, str]]:
         }
 
     return do_login
+
+
+pytest_plugins = ("apitest.mcp_support",)

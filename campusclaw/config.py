@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,10 @@ def load_config(test_config: dict[str, Any] | None = None) -> dict[str, Any]:
         "APP_VERSION": required("APP_VERSION", "APP_VERSION"),
         "SEED_TEACHER_PASSWORD": required("SEED_TEACHER_PASSWORD", "SEED_TEACHER_PASSWORD"),
         "SEED_STUDENT_PASSWORD": required("SEED_STUDENT_PASSWORD", "SEED_STUDENT_PASSWORD"),
+        "MCP_AUTH_TOKEN": environ.get("MCP_AUTH_TOKEN", "").strip(),
+        "MCP_BASE_URL": environ.get("MCP_BASE_URL") or "http://mcp-demo:8090",
+        "MCP_MAX_ROUNDS": int(environ.get("MCP_MAX_ROUNDS") or "2"),
+        "MCP_MAX_CALLS": int(environ.get("MCP_MAX_CALLS") or "3"),
         "GLM_API_KEY": environ.get("GLM_API_KEY", "").strip(),
         "GLM_MODEL": (environ.get("GLM_MODEL") or "glm-4-flash").strip(),
         "GLM_TEMPERATURE": float(environ.get("GLM_TEMPERATURE") or "0.1"),
@@ -53,6 +58,12 @@ def load_config(test_config: dict[str, Any] | None = None) -> dict[str, Any]:
     if config["TELEMETRY_ENABLED"] and len(config["METRICS_TOKEN"].encode()) < 32:
         raise ConfigurationError("METRICS_TOKEN must contain at least 32 bytes when enabled")
 
+    if not re.fullmatch(r"https?://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?", config["MCP_BASE_URL"]):
+        raise ConfigurationError("MCP_BASE_URL must be a fixed HTTP origin")
+    if not (1 <= config["MCP_MAX_ROUNDS"] <= 2 and 1 <= config["MCP_MAX_CALLS"] <= 3):
+        raise ConfigurationError("MCP_MAX_ROUNDS must be 1–2 and MCP_MAX_CALLS must be 1–3")
+    if config["MCP_AUTH_TOKEN"] and not re.fullmatch(r"[!-~]+", config["MCP_AUTH_TOKEN"]):
+        raise ConfigurationError("MCP_AUTH_TOKEN must contain printable ASCII without spaces")
     database_path = Path(str(config["DATABASE_PATH"]))
     if not database_path.is_absolute():
         database_path = Path.cwd() / database_path
