@@ -12,6 +12,7 @@
     $("conversation-question").disabled = blocked;
     $("conversation-send").disabled = blocked;
     $("conversation-stop").disabled = !chat.stream;
+    $("conversation-delete").disabled = blocked;
   }
 
   function showSkill() {
@@ -244,6 +245,22 @@
     }
   });
 
+  $("conversation-delete").addEventListener("click", async () => {
+    const id = chat.id;
+    if (!id || chat.stream || !window.confirm("删除这段会话和其中的消息？")) return;
+    const session = chat.login;
+    $("conversation-delete").disabled = true;
+    try {
+      await request(conversationPath(id), { method: "DELETE" });
+      if (session !== chat.login) return;
+      if (chat.id === id) await select(null);
+      await loadList();
+    } catch (error) {
+      if (session === chat.login) status(error.message);
+    } finally {
+      if (session === chat.login) controls();
+    }
+  });
   $("skill-edit").addEventListener("change", showSkill);
   $("prompt-form").addEventListener("submit", async (event) => {
     event.preventDefault();

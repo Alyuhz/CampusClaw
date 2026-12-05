@@ -18,7 +18,7 @@
       history.replaceState(null, "", current);
       if (teacher) document.getElementById("guidance-settings").open = true;
     }
-    const page = ["assistant", "library"].includes(selected) ? selected : teacher ? "library" : "assistant";
+    const page = ["assistant", "library", "grades"].includes(selected) ? selected : teacher ? "library" : "assistant";
     pages.forEach((section) => { section.hidden = section.dataset.page !== page; });
     links.forEach((link) => {
       if (link.dataset.pageLink === page) link.setAttribute("aria-current", "page");
@@ -26,6 +26,7 @@
     });
     document.title = `${links.find((link) => link.dataset.pageLink === page).textContent} · CampusClaw`;
     updatePromptCount();
+    document.dispatchEvent(new CustomEvent("workspace:page", { detail: page }));
   }
 
   links.forEach((link) => link.addEventListener("click", (event) => {

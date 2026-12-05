@@ -53,6 +53,13 @@ def detail(conversation_id):
     )
 
 
+@bp.delete("/<int:conversation_id>")
+@auth_required()
+def delete(conversation_id):
+    db.delete_conversation(g.token_id, positive(conversation_id))
+    return api_response({"deleted": True})
+
+
 def meta(run, replayed):
     return {
         **{
@@ -135,8 +142,9 @@ def send(conversation_id):
     if "replay" in setup:
         g.audit_operation = "conversations.replay"
         return replay(setup["replay"])
-    citations = retrieve(class_id, content, setup["history"])
-    model = bool(citations and current_app.config["GLM_API_KEY"])
+    direct = streaming.assistant_identity(content) or streaming.basic_arithmetic(content)
+    citations = [] if direct else retrieve(class_id, content, setup["history"])
+    model = bool(current_app.config["GLM_API_KEY"])
     visible_citations = streaming.safe_references(citations)
     run, replayed = db.reserve_conversation(
         session_id,
@@ -146,20 +154,23 @@ def send(conversation_id):
         content,
         setup,
         visible_citations,
-        bool(citations and not model),
+        not model,
         event_id,
     )
     if replayed:
         g.audit_operation = "conversations.replay"
         return replay(run)
     started = time.monotonic()
-    refs = [item for item in setup["skill"]["tools"] if item != "knowledge_search"]
+    refs = [item for item in setup["skill"]["tools"] if item != "knowledge_search" and not direct]
     try:
         source = streaming.open_source(content, setup, citations) if model and not refs else None
     except ApiError as error:
-        db.finish_conversation(run["id"], "failed", error.status, "")
-        g.audit_operation = "conversations.preflight_failed"
-        raise
+        if citations:
+            db.finish_conversation(run["id"], "failed", error.status, "")
+            g.audit_operation = "conversations.preflight_failed"
+            raise
+        source = None
+        run["degraded"] = True
     g.deferred_finalization = True
     stream = ConversationStream(run, session_id, event_id, content, visible_citations, source)
     if refs:
@@ -227,7 +238,7 @@ class ConversationStream:
             try:
                 with self.app.app_context():
                     messages = mcp_orchestration.orchestrate(
-                        run, self.question, setup, citations, model
+                        run, self.question, setup, citations, model and bool(citations)
                     )
                     if model and not self.cancelled.is_set():
                         try:
@@ -259,7 +270,7 @@ class ConversationStream:
 
     def events(self, started):
         heartbeat_at = started + 5
-        fallback = iter(streaming.fallback(self.question, self.citations))
+        fallback = streaming.fallback(self.question, self.citations)
         length = 0
         try:
             self.renew()
@@ -289,13 +300,21 @@ class ConversationStream:
                     continue
                 if unit is None:
                     break
-                if isinstance(unit, ApiError):
-                    raise unit
+                try:
+                    if isinstance(unit, ApiError):
+                        raise unit
+                    value = streaming.validate_unit(unit, len(self.citations))
+                except ApiError:
+                    if self.citations or self.parts or self.source is None:
+                        raise
+                    self.source.close()
+                    self.source = None
+                    yield self.emit("meta", {**meta(self.run, False), "degraded": True})
+                    continue
                 # A queued model item cannot bypass a heartbeat/identity deadline.
                 if time.monotonic() >= heartbeat_at:
                     self.renew()
                     heartbeat_at = time.monotonic() + 5
-                value = streaming.validate_unit(unit, len(self.citations))
                 text = ("\n" if self.parts else "") + value
                 length += len(text)
                 if length > 6000:

@@ -1,0 +1,269 @@
+(() => {
+  const api = "/api/v1/grades";
+  const colors = ["#a02b37", "#235f9d", "#237c60", "#8759a1", "#926012", "#177884", "#c14b1e", "#4e6530", "#725d55"];
+  const option = (key, label) => new Option(label, String(key));
+  const termLabel = ({year, semester}) => `${year} 年第${semester === 1 ? "一" : "二"}学期`;
+  const scope = $("grades-scope");
+  const term = $("grades-term");
+  const subject = $("grades-subject");
+  const view = $("grades-view");
+  const bind = $("grades-bind");
+  const importForm = $("grades-import");
+  const status = $("grades-status");
+  const importStatus = $("grades-import-status");
+  const svgNS = "http://www.w3.org/2000/svg";
+  let session = 0;
+  let query = 0;
+  let offset = 0;
+  let subjects = {};
+  let ready = false;
+
+  const params = () => new URLSearchParams(scope.value ? {student_id: scope.value} : {});
+  const isClass = () => state.user?.role === "teacher" && !scope.value;
+
+  function node(tag, attrs, text) {
+    const element = document.createElementNS(svgNS, tag);
+    for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  function draw(items) {
+    const chart = $("grades-chart");
+    const tooltip = $("grades-tooltip");
+    const legend = $("grades-legend");
+    chart.replaceChildren();
+    legend.replaceChildren();
+    tooltip.textContent = "";
+    const exams = [...new Map(items.map((item) => [item.exam_id, item])).values()];
+    const displayed = subject.value ? [subject.value] : Object.keys(subjects);
+    const hasScores = items.some((item) => item.count);
+    $("grades-chart-caption").textContent = hasScores
+      ? `${subject.value ? "单科原始分" : "全科得分率"} · 按考试导入顺序` : "暂无可分析成绩";
+    if (!hasScores) return;
+    const series = new Map(items.map((item) => [`${item.exam_id}:${item.subject}`, item]));
+    const width = Math.max(640, exams.length * 132 + 110);
+    const height = 272;
+    const svg = node("svg", {viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": "考情分析图表"});
+    svg.style.minWidth = exams.length > 4 ? `${width}px` : "";
+    const limit = subject.value ? subjects[subject.value] : 100;
+    const x = (i) => 81 + (exams.length === 1 ? (width - 162) / 2 : i * (width - 162) / (exams.length - 1));
+    const y = (value) => 220 - 190 * value / limit;
+    for (let i = 0; i <= 5; i++) {
+      const value = limit * i / 5;
+      svg.append(
+        node("line", {x1: 45, x2: width - 20, y1: y(value), y2: y(value), stroke: "#ded8d8"}),
+        node("text", {x: 9, y: y(value) + 4, "font-size": 12}, `${value}${subject.value ? "" : "%"}`)
+      );
+    }
+    for (const [i, exam] of exams.entries()) {
+      svg.append(node("text", {x: x(i), y: 244, "text-anchor": "middle", "font-size": 12},
+        exam.title.length > 7 ? exam.title.slice(0, 6) + "…" : exam.title));
+    }
+    for (const [index, course] of displayed.entries()) {
+      let previous;
+      const color = colors[index];
+      const key = document.createElement("span");
+      key.style.setProperty("--series-color", color);
+      key.textContent = course;
+      legend.append(key);
+      exams.forEach((exam, i) => {
+        const row = series.get(`${exam.exam_id}:${course}`);
+        if (!row?.count) { previous = undefined; return; }
+        const spread = (index - (displayed.length - 1) / 2) * 14;
+        const point = [x(i) + spread, y(subject.value ? row.score : row.percent)];
+        if (previous) svg.append(node("line", {
+          x1: previous[0], y1: previous[1], x2: point[0], y2: point[1], stroke: color, "stroke-width": 2
+        }));
+        const detail = `${row.title} · ${course} · ${isClass() ? "均分 " : ""}${row.score}/${row.maximum} · ${row.percent}%${isClass() ? ` · ${row.count} 人` : ""}`;
+        const dot = node("circle", {cx: point[0], cy: point[1], r: 5, fill: color,
+          stroke: "white", class: "grade-point", tabindex: "0", role: "img", "aria-label": detail});
+        for (const event of ["mouseenter", "focus", "click"]) {
+          dot.addEventListener(event, () => { tooltip.textContent = detail; });
+        }
+        svg.append(dot);
+        previous = point;
+      });
+    }
+    chart.append(svg);
+  }
+
+  function rows(items, append) {
+    const body = $("grades-rows");
+    if (!append) body.replaceChildren();
+    $("grade-last-column").textContent = isClass() ? "有效人数" : "得分率";
+    for (const item of items.filter((row) => row.subject !== null)) {
+      const tr = document.createElement("tr");
+      const last = isClass() ? item.count : `${item.percent ?? Number((item.score / item.maximum * 100).toFixed(2))}%`;
+      for (const text of [termLabel(item), item.title, item.subject, `${item.score}/${item.maximum}`, last]) {
+        const cell = tr.insertCell();
+        cell.textContent = text;
+      }
+      body.append(tr);
+    }
+  }
+
+  async function load(append = false) {
+    if (!state.user || !ready) return;
+    const version = ++query;
+    if (!append) {
+      offset = 0;
+      rows([], false);
+      draw([]);
+    }
+    $("grades-more").hidden = true;
+    const requestParams = params();
+    const analysis = view.value === "analysis" || isClass();
+    $("grades-chart-box").hidden = !analysis;
+    if (term.value) {
+      const [year, semester] = term.value.split("-");
+      requestParams.set("year", year);
+      requestParams.set("semester", semester);
+    } else if (analysis) {
+      status.textContent = "暂无学期成绩";
+      return;
+    }
+    if (subject.value) requestParams.set("subject", subject.value);
+    if (!analysis) requestParams.set("offset", offset);
+    status.textContent = "正在载入成绩…";
+    try {
+      const data = await request(api + (analysis ? "/analysis?" : "/history?") + requestParams);
+      if (version !== query) return;
+      rows(data.items, append);
+      if (analysis) draw(data.items);
+      offset += data.items.length;
+      $("grades-more").hidden = !data.has_more;
+      status.textContent = data.items.some((row) => row.subject !== null) ? "" : "暂无成绩记录";
+    } catch (error) {
+      if (version === query) status.textContent = error.message;
+    }
+  }
+
+  async function loadTerms() {
+    const version = ++query;
+    const {items, subjects: maxima} = await request(api + "/terms?" + params());
+    if (version !== query) return;
+    subjects = maxima;
+    const previous = term.value;
+    term.replaceChildren(...items.map((item) => option(`${item.year}-${item.semester}`, termLabel(item))));
+    if (!isClass() && view.value === "history") term.prepend(option("", "全部学期"));
+    if (Array.from(term.options).some((item) => item.value === previous)) term.value = previous;
+    const selected = subject.value;
+    subject.replaceChildren(option("", "全科"), ...Object.keys(subjects).map((name) => option(name, name)));
+    subject.value = selected;
+    await load();
+  }
+
+  async function loadStudents() {
+    const current = session;
+    const {items} = await request(api + "/students");
+    if (current !== session) return;
+    const previous = scope.value;
+    scope.replaceChildren(option("", "班级总体"), ...items.map((item) => option(item.id, item.name || item.username)));
+    if (Array.from(scope.options).some((item) => item.value === previous)) scope.value = previous;
+    bind.elements.student_id.replaceChildren(option("", "选择尚未绑定的学生账号"),
+      ...items.filter((item) => !item.student_number).map((item) => option(item.id, item.username)));
+  }
+
+  function refresh() {
+    loadTerms().catch((error) => { status.textContent = error.message; });
+  }
+
+  async function activate() {
+    if (!state.user || ready) return;
+    const current = session;
+    ready = true;
+    const teacher = state.user.role === "teacher";
+    $("grades-teacher").hidden = !teacher;
+    $("grades-scope-label").hidden = !teacher;
+    view.disabled = isClass();
+    try {
+      if (teacher) await loadStudents();
+      if (current === session) await loadTerms();
+    } catch (error) {
+      if (current === session) status.textContent = error.message;
+    }
+  }
+
+  document.addEventListener("workspace:page", (e) => { if (e.detail === "grades") activate(); });
+  document.addEventListener("workspace:closed", () => {
+    session++;
+    query++;
+    ready = false;
+    scope.replaceChildren();
+    term.replaceChildren();
+    view.value = "analysis";
+    rows([], false);
+    draw([]);
+    bind.reset();
+    importForm.reset();
+    importForm.elements.year.value = new Date().getFullYear();
+    importStatus.textContent = "";
+    $("grades-import-errors").replaceChildren();
+  });
+  scope.addEventListener("change", () => {
+    if (isClass()) view.value = "analysis";
+    view.disabled = isClass();
+    refresh();
+  });
+  view.addEventListener("change", refresh);
+  term.addEventListener("change", () => load());
+  subject.addEventListener("change", () => load());
+  $("grades-more").addEventListener("click", () => load(true));
+  importForm.elements.year.value = new Date().getFullYear();
+
+  bind.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const fields = new FormData(bind);
+    const id = fields.get("student_id");
+    fields.delete("student_id");
+    const button = bind.querySelector("button");
+    const current = session;
+    button.disabled = true;
+    try {
+      await request(api + `/students/${id}/binding`, {method: "POST", body: Object.fromEntries(fields)});
+      if (current !== session) return;
+      bind.reset();
+      importStatus.textContent = "已绑定学生";
+      await loadStudents();
+    } catch (error) {
+      if (current === session) importStatus.textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  importForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const current = session;
+    const button = importForm.querySelector("button");
+    button.disabled = true;
+    $("grades-import-errors").replaceChildren();
+    try {
+      const result = await request(api + "/exams", {method: "POST", body: new FormData(importForm)});
+      if (current !== session) return;
+      importStatus.textContent = `已导入 ${result.count} 条成绩`;
+      refresh();
+    } catch (error) {
+      if (current !== session) return;
+      importStatus.textContent = error.data?.error_count
+        ? `${error.message}（${error.data.error_count} 处）` : error.message;
+      for (const item of error.data?.errors || []) {
+        const li = document.createElement("li");
+        li.textContent = `第 ${item.line} 行 · ${item.field} · ${item.message}`;
+        $("grades-import-errors").append(li);
+      }
+    } finally { button.disabled = false; }
+  });
+
+  $("grades-template").addEventListener("click", async () => {
+    try {
+      const response = await fetch(api + "/template", {headers: {Authorization: `Bearer ${state.token}`}});
+      if (!response.ok) throw new Error("模板下载失败");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "grade-template.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) { importStatus.textContent = error.message; }
+  });
+})();

@@ -175,10 +175,13 @@ def test_conversation_scope_persistence_and_replay(app):
 
 def test_auth_parameters_and_no_evidence(app, monkeypatch):
     student, token, cid = setup(app, evidence=False)
-    monkeypatch.setattr(
-        streaming, "open_source", lambda *args: pytest.fail("empty evidence used model")
-    )
-    app.config["GLM_API_KEY"] = "model-fixture-only"
+
+    def open_model(question, _setup, citations):
+        assert question == "什么是质数？"
+        assert citations == []
+        return Stub({"kind": "hint", "text": "你好，你想从哪道题开始？", "references": []})
+
+    fixture_model(app, monkeypatch, open_model)
     path = f"{PREFIX}/conversations/{cid}/messages"
     assert app.test_client().post(path, json={}).status_code == 401
     assert student.post(path, headers=token, json={}).status_code == 403
@@ -189,12 +192,45 @@ def test_auth_parameters_and_no_evidence(app, monkeypatch):
     assert send(student, token, cid, "  ").status_code == 400
     assert send(student, token, cid, message_id="invalid").status_code == 400
     assert history(student, token, cid) == []
-    out = frames(send(student, token, cid).data)
+    out = frames(send(student, token, cid, "什么是质数？").data)
     assert out[1] == ("citations", {"items": []})
-    assert out[2][1]["text"] == "资料中未找到相关内容"
+    assert out[2][1]["text"] == "你好，你想从哪道题开始？"
     assert out[0][1]["degraded"] is False
+    assert out[-1][0] == "done"
+
+    app.config["GLM_API_KEY"] = ""
+    fallback = frames(send(student, token, cid, "移项怎么理解？").data)
+    assert fallback[0][1]["degraded"] is True
+    assert fallback[1] == ("citations", {"items": []})
+    assert fallback[-1][0] == "done"
     assert write(student, token, "/auth/logout", {}).status_code == 200
     assert student.post(path, headers=token, json={}).status_code == 401
+
+
+@pytest.mark.parametrize("question", ["你好！", "你是谁", "你能做什么", "1+1等于几"])
+def test_basic_chat_uses_model_with_teacher_configuration(app, monkeypatch, question):
+    student, token, cid = setup(app, evidence=False)
+    teacher, teacher_token = identity(app, "teacher-a")
+    body = "请用简短自然的语言，根据问题直接解释。"
+    assert (
+        write(
+            teacher, teacher_token, "/prompt", {"body": body, "expected_version": 1}, "PUT"
+        ).status_code
+        == 200
+    )
+
+    def open_model(text, config, citations):
+        assert text == question and citations == []
+        messages = streaming.model_payload(text, config, citations)["messages"]
+        assert body in messages[0]["content"]
+        assert body not in messages[-1]["content"]
+        return Stub({"kind": "hint", "text": "这是一条模型回复。", "references": []})
+
+    fixture_model(app, monkeypatch, open_model)
+    result = frames(send(student, token, cid, question).data)
+    assert result[1] == ("citations", {"items": []})
+    assert result[2][1]["text"] == "这是一条模型回复。"
+    assert result[-1][0] == "done"
 
 
 @pytest.mark.parametrize("fault", ["preflight", "upstream", "storage"])

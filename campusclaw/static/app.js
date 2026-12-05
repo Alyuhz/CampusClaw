@@ -22,7 +22,7 @@ async function request(path, options = {}) {
     data: null,
   }));
   if (!response.ok || payload.code !== 0) {
-    throw new Error(payload.message || "请求失败");
+    throw Object.assign(new Error(payload.message || "请求失败"), { data: payload.data });
   }
   return payload.data;
 }
