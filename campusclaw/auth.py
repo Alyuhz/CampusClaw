@@ -68,6 +68,8 @@ def protect_api() -> None:
                 "mcp.register",
                 "mcp.connect",
                 "mcp.disconnect",
+                "grades.bind_student",
+                "grades.import_exam",
             }
             and g.user["role"] != "teacher"
         ):
