@@ -28,3 +28,21 @@
 ## 本地提交补记
 
 2026-11-13：第十课修复与恢复后代码的实际交付提交为`44a83af6439e8e1de9436be7f4197b921f2ca264`。原实验的工作区摘要与先红后绿输出保持原样；没有将隔离副本的故意坏断言编造为项目提交。SEC分项编号见[提交索引](submission-commits.md)。提交后的双门禁再次通过，见[真实核验](submission/committed-verification.json)。
+
+## 2026-12-07 依赖审计真实红绿（filelock CVE）
+
+非合成风险：新发布的 CVE-2026-1443xx 系列（30 条）命中锁定的 filelock 4.2.10，
+门禁在真实主干上拦截。
+
+| 阶段 | 运行 | 退出码 | 证据 |
+|---|---|---|---|
+| 红（远端主干） | CI run 47757003615，`make check-security` 依赖审计 unhandled=30 | 2 | https://github.com/Alyuhz/CampusClaw/actions/runs/47757003615 |
+| 红（独立目录复现） | review-04 干净克隆 eb7d596 跑同一条门禁 | 2 | [review-04](review-04.md) |
+| 修复 | filelock 4.2.10→4.3.3（官方修复版本 4.3.0+），仅改 requirements-dev.lock 一行；远端提交 7984336 | — | 提交 diff 单文件 |
+| 绿（本地） | make check 与 make check-security | 0 / 0 | 39+36 安全用例通过 |
+| 绿（独立目录） | review-04 应用修复后复跑 | 0 | [review-04](review-04.md) |
+| 绿（远端） | CI run 47763696863（双门禁+镜像构建） | success | [ci-filelock-green.json](evidence/ci-filelock-green.json) |
+
+复跑命令：`make check-security`（审计读锁文件）；升级后
+`.venv/bin/python -m pip_audit -r requirements-dev.lock --no-deps --disable-pip`
+输出 No known vulnerabilities found。
