@@ -19,23 +19,28 @@
         <p class="muted">演示账号：teacher-a / teacher-b / student-a / student-b</p>
         <label>账号 <input id="username" autocomplete="username"></label>
         <label>口令 <input id="password" type="password" autocomplete="current-password"></label>
-        <button id="login">登录</button>
+        <button type="submit" id="login">登录</button>
         <p class="status" id="auth-status"></p>
       </section>
 
       <section class="workspace hidden" id="workspace">
-        <div class="toolbar">
-          <span id="who"></span>
-          <button class="ghost" id="logout">退出</button>
-        </div>
-
-        <nav class="page-nav" aria-label="工作区">
-          <a href="/?page=assistant" data-page-link="assistant">解题助手</a>
-          <a href="/?page=library" data-page-link="library">班级资料</a>
-          <a href="/?page=grades" data-page-link="grades">成绩</a>
-        </nav>
-
+        <button type="button" id="nav-backdrop" class="nav-backdrop" aria-label="关闭导航" hidden></button>
+        <aside id="workspace-sidebar" class="workspace-sidebar" aria-label="工作区侧栏">
+          <div class="sidebar-brand"><span class="brand-mark" aria-hidden="true">C</span><div><strong>CampusClaw</strong><small>班级学习空间</small></div><button type="button" id="nav-close" class="icon-button" aria-label="关闭导航">×</button></div>
+          <p class="sidebar-caption">学习工作区</p>
+          <nav class="page-nav" aria-label="工作区">
+            <a href="/?page=assistant" data-page-link="assistant"><span aria-hidden="true">✧</span>解题助手</a>
+            <a href="/?page=library" data-page-link="library"><span aria-hidden="true">▤</span>班级资料</a>
+            <a href="/?page=grades" data-page-link="grades"><span aria-hidden="true">▥</span>成绩</a>
+            <a href="/?page=notebook" data-page-link="notebook" id="notebook-nav" hidden><span aria-hidden="true">▧</span>错题本</a>
+          </nav>
+          <div class="sidebar-footer"><a href="/swagger/" target="_blank" rel="noopener">API 文档 ↗</a><div class="account-row"><span class="account-avatar" aria-hidden="true">C</span><span id="who"></span></div><button type="submit" class="ghost" id="logout">退出登录</button></div>
+        </aside>
+        <div class="workspace-main" id="workspace-main">
+          <div class="workspace-topbar"><button type="button" id="nav-toggle" class="icon-button" aria-label="打开导航" aria-controls="workspace-sidebar" aria-expanded="false">☰</button><span id="workspace-location">学习工作区</span><span class="workspace-label">CAMPUSCLAW</span></div>
+          <div class="workspace-content">
         {% include "grades.html" %}
+        {% include "notebook.html" %}
         <div data-page="assistant" hidden>
         <div class="page-heading"><h1>解题助手</h1><p>从本班讲义找线索，一步一步解题。</p></div>
         <details class="card hidden" id="guidance-settings">
@@ -47,7 +52,7 @@
             <p class="muted" id="prompt-help">告诉助手如何追问、如何给出下一步提示。</p>
             <label class="sr-only" for="class-prompt">班级提示词正文</label>
             <textarea id="class-prompt" rows="8" maxlength="2000" aria-describedby="prompt-help" required></textarea>
-            <div class="editor-footer"><small id="prompt-length">0 / 2000</small><button>保存提示词</button></div>
+            <div class="editor-footer"><small id="prompt-length">0 / 2000</small><button type="submit">保存提示词</button></div>
             </fieldset>
           </form>
           <form class="card editor-card" id="skill-form">
@@ -60,7 +65,7 @@
             <label>引导说明<textarea id="skill-instructions" rows="3" maxlength="2000" required></textarea></label>
             <div id="mcp-skill-tools"></div>
             <label class="check-label"><input id="skill-enabled" type="checkbox" checked> 启用技能</label>
-            <button>保存技能</button>
+            <button type="submit">保存技能</button>
             </fieldset>
           </form>
           </div>
@@ -70,7 +75,7 @@
             <form id="mcp-register">
               <label>服务名称<input name="name" placeholder="campus-tools" maxlength="32" required></label>
               <label>Base URL<input name="base_url" type="url" value="http://mcp-demo:8090" required></label>
-              <button>登记服务</button>
+              <button type="submit">登记服务</button>
             </form>
             <p id="mcp-status" role="status"></p>
             <ul id="mcp-servers"></ul>
@@ -84,19 +89,25 @@
             <aside>
               <form id="conversation-new">
                 <label>选择技能<select id="conversation-skill" required></select></label>
-                <button>新建会话</button>
+                <button type="submit">新建会话</button>
               </form>
-              <label>我的会话<select id="conversation-list"></select></label>
+              <h2 class="conversation-heading">最近会话</h2><div id="conversation-list" class="conversation-list" aria-label="我的会话"></div>
+              <form id="conversation-rename-form" hidden class="rename-form">
+                <label for="conversation-title">会话名称<input id="conversation-title" maxlength="80" required autocomplete="off"></label>
+                <div class="learning-actions"><button type="submit" id="conversation-rename-save">保存名称</button><button type="button" class="ghost" id="conversation-rename-cancel">取消</button></div>
+                <p id="conversation-rename-status" role="status"></p>
+              </form>
               <button id="conversation-delete" class="ghost" type="button" disabled>删除会话</button>
               <button type="button" id="conversation-older" class="ghost hidden">加载更多会话</button>
             </aside>
-            <div>
+            <div class="chat-main">
+              <div class="chat-scroll" id="chat-scroll"><div class="chat-welcome" id="chat-welcome"><span class="welcome-mark" aria-hidden="true">✧</span><h2>从一个问题开始</h2><p>选择技能，新建会话，一起探索解题思路。</p></div>
               <div id="conversation-history" aria-label="会话消息"></div>
               <button type="button" id="history-older" class="ghost hidden">加载更早消息</button>
-              <form id="conversation-message">
+              </div><form id="conversation-message">
                 <label>你的问题<textarea id="conversation-question" rows="2" minlength="2" maxlength="500" required placeholder="写下题目和已经尝试的步骤" disabled></textarea></label>
-                <button id="conversation-send" disabled>发送</button>
-                <button type="button" id="conversation-stop" class="ghost" disabled>停止</button>
+                <div class="composer-actions"><small>AI 回答仅供参考，请核对推理与出处</small><button type="submit" id="conversation-send" disabled>发送 ↑</button>
+                <button type="button" id="conversation-stop" class="ghost" disabled>停止</button></div>
               </form>
               <p role="status" id="conversation-status">请先新建或选择会话</p>
             </div>
@@ -113,7 +124,7 @@
           <p class="muted">支持 Markdown 和纯文本文件。</p>
           <label>标题（可选）<input id="title"></label>
           <label>文件<input id="file" type="file" accept=".md,.txt"></label>
-          <button>上传</button>
+          <button type="submit">上传</button>
         </form>
 
         <section class="card">
@@ -126,7 +137,7 @@
           <h2>检索</h2>
           <div class="row">
             <input id="query" placeholder="输入课程关键词">
-            <button id="search">检索</button>
+            <button type="submit" id="search">检索</button>
           </div>
           <div id="search-results"></div>
         </section>
@@ -135,17 +146,22 @@
           <h2>带出处问答</h2>
           <div class="row">
             <input id="question" placeholder="向本班资料提问">
-            <button id="ask">提问</button>
+            <button type="submit" id="ask">提问</button>
           </div>
           <article id="answer"></article>
         </section>
         </div>
+          </div>
+        </div>
       </section>
     </main>
+    <script src="{{ url_for('static', filename='ui-controls.js') }}"></script>
+    <script src="{{ url_for('static', filename='ui-motion.js') }}"></script>
     <script src="{{ url_for('static', filename='app.js') }}"></script>
     <script src="{{ url_for('static', filename='mcp-settings.js') }}"></script>
     <script src="{{ url_for('static', filename='guided-chat.js') }}"></script>
     <script src="{{ url_for('static', filename='workspace-nav.js') }}"></script>
   <script src="{{ url_for('static', filename='grades.js') }}"></script>
+<script src="{{ url_for('static', filename='learning.js') }}"></script>
 </body>
 </html>

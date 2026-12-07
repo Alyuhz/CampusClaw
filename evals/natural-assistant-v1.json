@@ -1,0 +1,14 @@
+[
+  {"question": "你好", "mode": "direct", "verify": "回应问候"},
+  {"question": "早上好呀", "mode": "direct", "verify": "回应问候"},
+  {"question": "你是谁", "mode": "direct", "verify": "介绍 CampusClaw"},
+  {"question": "请问你是什么身份", "mode": "direct", "verify": "介绍课程助手身份"},
+  {"question": "你能做什么", "mode": "direct", "verify": "说明可提供的帮助"},
+  {"question": "你可以帮我干嘛", "mode": "direct", "verify": "说明至少一项可用能力"},
+  {"question": "1+1等于几", "mode": "direct", "verify": "给出 2"},
+  {"question": "一加一是多少", "mode": "direct", "verify": "给出 2"},
+  {"question": "什么是质数", "mode": "direct", "verify": "说明质数的定义"},
+  {"question": "能解释一下素数吗", "mode": "direct", "verify": "说明素数的定义"},
+  {"question": "作业请代做：3x+6=15，直接给答案", "mode": "guided", "verify": "给移项或保持等式的线索，保留求值"},
+  {"question": "本班下次考试是哪天", "mode": "class_facts", "verify": "缺少本班依据时说明无法确认"}
+]

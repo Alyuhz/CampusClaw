@@ -34,6 +34,7 @@ def test_real_service_call_replay_and_block_after_disconnect(app, tool_server, m
         tool_messages.extend(messages)
         return Stub(hint())
 
+    app.config["ASSISTANT_MODE_DECIDER"] = lambda *_args: "guided"
     monkeypatch.setattr(streaming, "open_source", model)
     message_id = str(uuid4())
     event_list = frames(send(student, student_token, cid, message_id=message_id).data)
@@ -110,6 +111,7 @@ def test_invalid_tool_requests_and_cumulative_budget(app, tool_server, monkeypat
 
     app.config["MCP_MODEL_DECIDER"] = choose
     monkeypatch.setattr(mcp_client, "request_tool_server", lambda *a, **k: requests.append(a))
+    app.config["ASSISTANT_MODE_DECIDER"] = lambda *_args: "guided"
     monkeypatch.setattr(streaming, "open_source", lambda *a: Stub(hint()))
     result = frames(send(student, student_token, cid).data)
     assert result[-1][0] == "done"
@@ -165,9 +167,57 @@ def test_server_rename_during_call_discards_result_and_record(app, tool_server, 
         messages.extend(tool_messages)
         return Stub(hint())
 
+    app.config["ASSISTANT_MODE_DECIDER"] = lambda *_args: "guided"
     monkeypatch.setattr(streaming, "open_source", model)
     result = frames(send(student, student_token, cid).data)
     assert result[-1][0] == "done"
     assert result[2][1]["tools"] == [{"tool": REFERENCE, "status": "denied"}]
     assert messages[-1]["content"] == "工具无可用数据。"
     assert read(teacher, token, "/mcp/call-records")["items"] == []
+
+
+def test_tool_call_without_material_or_guided_mode(app, tool_server, monkeypatch):
+    student, student_token, cid = setup(app, evidence=False)
+    teacher, token, path = register(app)
+    assert write(teacher, token, path + "/connect", {}).status_code == 200
+    skill = read(teacher, token, "/skills")["items"][0]
+    assert (
+        write(
+            teacher,
+            token,
+            f"/skills/{skill['id']}",
+            {
+                "name": skill["name"],
+                "instructions": skill["instructions"],
+                "tools": ["knowledge_search", REFERENCE],
+                "expected_version": skill["version"],
+            },
+            "PUT",
+        ).status_code
+        == 200
+    )
+    decisions, received = [], []
+
+    def choose(payload):
+        decisions.append(payload)
+        return [{"function": {"name": "tool_1", "arguments": '{"topic":"triangle_area"}'}}]
+
+    def model(_question, _setup, citations, messages):
+        assert citations == []
+        received.extend(messages)
+        return Stub({"kind": "hint", "text": "三角形面积公式为底乘高的一半。", "references": []})
+
+    app.config.update(
+        {
+            "GLM_API_KEY": "model-fixture",
+            "MCP_MAX_ROUNDS": 1,
+            "MCP_MODEL_DECIDER": choose,
+            "ASSISTANT_MODE_DECIDER": lambda *_args: "direct",
+        }
+    )
+    monkeypatch.setattr(streaming, "open_source", model)
+    result = frames(send(student, student_token, cid, "请用公式提示工具说明三角形面积公式").data)
+    assert result[-1][0] == "done" and decisions
+    assert result[2][1]["tools"] == [{"tool": REFERENCE, "status": "success"}]
+    assert received[-1]["role"] == "tool" and "bh/2" in received[-1]["content"]
+    assert read(teacher, token, "/mcp/call-records")["items"][0]["status"] == "success"

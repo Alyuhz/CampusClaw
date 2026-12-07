@@ -6,6 +6,7 @@
   const configStatus = (value) => { $("guidance-status").textContent = value; };
   const conversationPath = (id) => paths.chats + "/" + id;
   const option = (value, label) => new Option(label, String(value));
+  let renameEdit = null;
 
   function controls() {
     const blocked = !chat.id || Boolean(chat.stream);
@@ -34,7 +35,7 @@
     const available = items.filter((item) => item.enabled);
     $("conversation-skill").replaceChildren(...available.map((item) => option(item.id, item.name)));
     if (available.some((item) => String(item.id) === selected)) $("conversation-skill").value = selected;
-    $("conversation-new").querySelector("button").disabled = !available.length;
+    $("conversation-new").querySelector('button[type="submit"]').disabled = !available.length;
     $("skill-edit").replaceChildren(option("", "新建技能"), ...items.map((i) => option(i.id, i.name)));
     if (items.some((item) => String(item.id) === editable)) $("skill-edit").value = editable;
     showSkill();
@@ -48,11 +49,71 @@
     const all = append ? [...chat.chats, ...items] : items;
     chat.chats = [...new Map(all.map((item) => [item.id, item])).values()];
     chat.offset = offset + items.length;
-    $("conversation-list").replaceChildren(option("", "请选择"),
-      ...chat.chats.map((item) => option(item.id, item.title)));
-    if (chat.id) $("conversation-list").value = String(chat.id);
+    renderList();
     $("conversation-older").classList.toggle("hidden", items.length < 20);
   }
+
+  function renderList() {
+    const list = $("conversation-list");
+    list.replaceChildren(...chat.chats.map((item) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "conversation-item";
+      button.textContent = item.title; button.dataset.id = item.id;
+      if (item.id === chat.id) button.setAttribute("aria-current", "true");
+      button.addEventListener("click", () => select(item.id));
+      const row = document.createElement("div"); row.className = "conversation-row";
+      const edit = document.createElement("button"); edit.type = "button";
+      edit.className = "rename-button"; edit.textContent = "✎";
+      edit.setAttribute("aria-label", "重命名会话：" + item.title);
+      edit.addEventListener("click", () => beginRename(item));
+      row.append(button, edit);
+      return row;
+    }));
+    if (!chat.chats.length) list.textContent = "还没有会话，开始一个新问题吧。";
+  }
+  function beginRename(item) {
+    renameEdit = {id: item.id, title: item.title, session: chat.login};
+    $("conversation-rename-form").hidden = false;
+    $("conversation-title").value = item.title;
+    $("conversation-rename-status").textContent = "最多80个字符，Enter保存，Escape取消。";
+    $("conversation-rename-save").disabled = false;
+    $("conversation-title").focus(); $("conversation-title").select();
+  }
+  function closeRename(restore = false) {
+    const id = renameEdit?.id; renameEdit = null;
+    $("conversation-rename-form").hidden = true;
+    $("conversation-title").value = "";
+    $("conversation-rename-status").textContent = "";
+    if (restore) $("conversation-list").querySelector(`[data-id="${id}"]`)?.focus();
+  }
+  $("conversation-rename-cancel").addEventListener("click", () => closeRename(true));
+  $("conversation-rename-form").addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); closeRename(true); }
+  });
+  $("conversation-rename-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const edit = renameEdit;
+    if (!edit || $("conversation-rename-save").disabled) return;
+    const title = $("conversation-title").value.trim();
+    if (!title) { $("conversation-rename-status").textContent = "会话名称不能为空。"; return; }
+    $("conversation-rename-save").disabled = true;
+    $("conversation-rename-status").textContent = "正在保存…";
+    try {
+      const saved = await request(conversationPath(edit.id), {method: "PATCH",
+        body: {title, expected_title: edit.title}});
+      if (edit.session !== chat.login) return;
+      chat.chats = chat.chats.map((item) => item.id === saved.id ? {...item, ...saved} : item);
+      renderList();
+      if (renameEdit === edit) { closeRename(true); status("会话名称已更新"); }
+    } catch (error) {
+      if (renameEdit === edit && edit.session === chat.login) $("conversation-rename-status").textContent = error.message;
+    } finally {
+      if (renameEdit === edit && edit.session === chat.login) $("conversation-rename-save").disabled = false;
+    }
+  });
+  document.addEventListener("workspace:page", () => closeRename());
+  const scroller = $("chat-scroll");
+  const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90;
 
   function addMessage(item, parent = $("conversation-history")) {
     const article = document.createElement("article");
@@ -96,15 +157,23 @@
     const all = append ? [...data.messages, ...chat.messages] : data.messages;
     chat.messages = [...new Map(all.map((item) => [item.id, item])).values()];
     chat.historyOffset = offset + data.messages.length;
+    const follow = !append && nearBottom();
+    const oldHeight = scroller.scrollHeight;
+    const oldTop = scroller.scrollTop;
     $("conversation-history").replaceChildren();
     chat.messages.forEach((item) => addMessage(item));
     $("history-older").classList.toggle("hidden", data.messages.length < 20);
+    if (append) scroller.scrollTop = oldTop + scroller.scrollHeight - oldHeight;
+    else if (follow) scroller.scrollTop = scroller.scrollHeight;
   }
 
   async function select(id) {
+    closeRename();
     chat.stream?.abort();
     chat.stream = null;
     chat.id = id || null;
+    renderList();
+    $("chat-welcome").hidden = Boolean(id);
     chat.navigation += 1;
     const navigation = chat.navigation;
     controls();
@@ -167,6 +236,7 @@
     const headers = { Authorization: "Bearer " + state.token };
     const user = addMessage({ role: "user", content: question });
     const assistant = addMessage({ role: "assistant", content: "", status: "streaming" });
+    scroller.scrollTop = scroller.scrollHeight;
     let started = false;
     let toolStatus = "";
     status("正在检索本班资料…");
@@ -194,7 +264,9 @@
         } else if (kind === "citations") {
           addReferences(assistant.refs, data.items);
         } else if (kind === "delta") {
+          const follow = nearBottom();
           assistant.text.append(document.createTextNode(data.text));
+          if (follow) scroller.scrollTop = scroller.scrollHeight;
         } else if (kind === "done") {
           assistant.state.textContent = "已完成" + toolStatus;
           document.dispatchEvent(new Event("mcp:chat-completed"));
@@ -222,7 +294,6 @@
   });
 
   $("conversation-stop").addEventListener("click", () => chat.stream?.abort());
-  $("conversation-list").addEventListener("change", (event) => select(Number(event.target.value)));
   $("conversation-older").addEventListener("click", () => loadList(true).catch((error) => status(error.message)));
   $("history-older").addEventListener("click", () => showHistory(true).catch((error) => status(error.message)));
   $("conversation-new").addEventListener("submit", async (event) => {
@@ -236,7 +307,6 @@
       if (session !== chat.login) return;
       await loadList();
       if (session !== chat.login) return;
-      $("conversation-list").value = String(item.id);
       await select(item.id);
     } catch (error) {
       if (session === chat.login) status(error.message);
@@ -260,6 +330,15 @@
     } finally {
       if (session === chat.login) controls();
     }
+  });
+  document.addEventListener("learning:open-chat", async (event) => {
+    const session = chat.login;
+    try {
+      await loadList();
+      if (session !== chat.login) return;
+      await select(event.detail);
+      $("conversation-question").focus();
+    } catch (error) { if (session === chat.login) status(error.message); }
   });
   $("skill-edit").addEventListener("change", showSkill);
   $("prompt-form").addEventListener("submit", async (event) => {

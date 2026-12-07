@@ -1,0 +1,46 @@
+<section data-page="notebook" hidden>
+  <div class="page-heading"><h1>错题本</h1></div>
+  <div class="learning-grid">
+    <section class="card">
+      <h2>我的错题</h2>
+      <div class="grades-filters">
+        <label>科目<select id="notes-subject"></select></label>
+        <label>掌握情况<select id="notes-state"><option value="">全部状态</option><option value="review">待复习</option><option value="mastered">已掌握</option></select></label>
+      </div>
+      <button type="button" class="ghost" id="note-new">录入错题</button>
+      <p id="notes-status" role="status"></p>
+      <ul id="notes-list" class="learning-note-list"></ul>
+      <button id="notes-more" class="ghost" type="button" hidden>加载更多</button>
+    </section>
+    <section class="card">
+      <form id="note-form">
+        <h2 id="note-form-title">录入错题</h2>
+        <label>科目<select name="subject"></select></label>
+        <label>题目<textarea name="question" rows="4" maxlength="4000" required></textarea></label>
+        <label>我的答案<textarea name="own_answer" rows="3" maxlength="4000"></textarea></label>
+        <label>错因<textarea name="cause" rows="2" maxlength="1000"></textarea></label>
+        <label>知识点标签<input name="tags" maxlength="104" placeholder="可选，用逗号分隔，最多五个"></label>
+        <label>掌握情况<select name="status"><option value="review">待复习</option><option value="mastered">已掌握</option></select></label>
+        <div class="learning-actions"><button type="submit">保存错题</button><button type="button" class="ghost" id="note-delete" hidden>删除错题</button></div>
+        <p id="note-status" role="status"></p>
+      </form>
+      <section id="practice-panel" hidden class="learning-panel">
+        <h2>针对性练习</h2>
+        <p class="muted">生成时会将本题、你的答案和错因发送给 AI。练习和反馈由 AI 生成，可向老师核对。</p>
+        <button type="button" id="practice-generate">生成一道新练习</button>
+        <p id="practice-status" role="status"></p>
+        <ul id="practice-list"></ul>
+        <div id="practice-content" hidden>
+          <p id="practice-question"></p>
+          <form id="practice-answer">
+            <label>我的解答<textarea name="answer" maxlength="4000" rows="3" required></textarea></label>
+            <button type="submit">检查解答</button>
+          </form>
+          <p id="practice-feedback" role="status"></p>
+          <button type="button" class="ghost" id="practice-solution">查看参考解析</button>
+          <p id="practice-explanation" hidden></p>
+        </div>
+      </section>
+    </section>
+  </div>
+</section>

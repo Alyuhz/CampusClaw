@@ -40,7 +40,7 @@ def invalid_file(message, status=400):
     return ApiError(code=1101, message=message, status=status)
 
 
-def workbook_rows(raw):
+def workbook_rows(raw, width=5):
     with ZipFile(BytesIO(raw)) as archive:
         entries = archive.infolist()
         if len(entries) > 256 or sum(entry.file_size for entry in entries) > 32 * 1024 * 1024:
@@ -53,23 +53,28 @@ def workbook_rows(raw):
         if sheet is None:
             raise invalid_file("工作簿没有可见工作表")
         sheet.reset_dimensions()
-        for cells in sheet.iter_rows(min_col=1, max_col=5):
+        for cells in sheet.iter_rows(min_col=1, max_col=width):
             if any(cell.data_type == "f" for cell in cells):
                 yield None
             else:
                 values = [cell.value for cell in cells]
-                yield values[:-1] if values[-1] is None else values
+                yield values[:-1] if values and values[-1] is None else values
     finally:
         book.close()
 
 
-def read_rows(upload):
+def read_upload(upload):
     suffix = upload.filename.lower().rsplit(".", 1)[-1]
     if suffix not in {"csv", "xlsx"}:
         raise invalid_file("仅支持 CSV 和 XLSX 文件", 415)
     raw = upload.stream.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise invalid_file("文件不能超过 5 MiB", 413)
+    return suffix, raw
+
+
+def read_rows(upload):
+    suffix, raw = read_upload(upload)
     rows = []
     errors = RowErrors()
     seen = set()
@@ -138,3 +143,105 @@ def read_rows(upload):
     if errors.count:
         raise errors
     return rows
+
+
+def wide_header(header, errors):
+    names = [str(value or "").strip() for value in header or ()]
+    while names and not names[-1]:
+        names.pop()
+    if names[:2] != ["学号", "姓名"] or not 3 <= len(names) <= 11:
+        errors.add(1, "表头", "请填写学号、姓名和一至九门科目")
+        return []
+    subjects = [ALIASES.get(name, name) for name in names[2:]]
+    for index, subject in enumerate(subjects, 3):
+        if subject not in SUBJECTS:
+            errors.add(1, f"第 {index} 列", "未知科目")
+        elif subject in subjects[: index - 3]:
+            errors.add(1, f"第 {index} 列", f"科目重复（{subject}）")
+    return subjects
+
+
+def wide_data(source):
+    errors = RowErrors()
+    _, header = next(source, (1, ()))
+    subjects = wide_header(header, errors)
+    if errors.count:
+        raise errors
+    students, rows = {}, []
+    missing = 0
+    for index, (line, values) in enumerate(source, 1):
+        if index > MAX_ROWS:
+            raise invalid_file("成绩不能超过 5000 行")
+        if values is None:
+            errors.add(line, "单元格", "不能包含公式")
+            continue
+        text = [str(value).strip() if value is not None else "" for value in values]
+        if not any(text):
+            continue
+        width = len(subjects) + 2
+        if any(text[width:]):
+            errors.add(line, "列", "有成绩位于表头范围之外")
+        text.extend([""] * max(0, width - len(text)))
+        number, name = text[:2]
+        before = errors.count
+        if not values or not isinstance(values[0], str) or not STUDENT_NUMBER.fullmatch(number):
+            errors.add(line, "学号", "请输入文本学号，保留前导零")
+        if number in students:
+            errors.add(line, "学号", "同一学号只能占一行")
+        if not 1 <= len(name) <= 64:
+            errors.add(line, "姓名", "姓名长度须为 1 至 64 字符")
+        scores = []
+        for offset, subject in enumerate(subjects, 2):
+            score = text[offset]
+            if not score:
+                missing += 1
+            elif not SCORE.fullmatch(score) or Decimal(score) > SUBJECTS[subject]:
+                errors.add(line, subject, "请输入满分以内的非负数字，最多两位小数")
+            else:
+                scores.append((line, number, name, subject, int(Decimal(score) * 100)))
+        if not scores and errors.count == before:
+            errors.add(line, "成绩", "至少填写一科")
+        if errors.count == before:
+            students[number] = {
+                "line": line,
+                "student_number": number,
+                "name": name,
+                "count": len(scores),
+                "scores": {subject: score / 100 for _, _, _, subject, score in scores},
+            }
+            rows.extend(scores)
+        if len(rows) > MAX_ROWS:
+            raise invalid_file("展开后的有效成绩不能超过 5000 条")
+    if not rows and not errors.count:
+        errors.add(2, "成绩", "文件没有成绩记录")
+    if errors.count:
+        raise errors
+    return students, rows, missing
+
+
+def wide_rows(suffix, raw):
+    def csv_source():
+        reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+        while True:
+            line = reader.line_num + 1
+            try:
+                yield line, next(reader)
+            except StopIteration:
+                return
+
+    source = csv_source() if suffix == "csv" else enumerate(workbook_rows(raw, None), 1)
+    try:
+        return wide_data(source)
+    except (
+        BadZipFile,
+        DefusedXmlException,
+        InvalidFileException,
+        UnicodeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        OSError,
+        csv.Error,
+    ) as error:
+        raise invalid_file("文件损坏或编码不受支持") from error

@@ -37,6 +37,7 @@ def history(client, headers, conversation):
 def fixture_model(app, monkeypatch, source):
     app.config["GLM_API_KEY"] = "model-fixture-only"
     monkeypatch.setattr(streaming, "open_source", source)
+    app.config["ASSISTANT_MODE_DECIDER"] = lambda *_args: "guided"
 
 
 def test_prompt_snapshot_and_skill_use(app, monkeypatch):

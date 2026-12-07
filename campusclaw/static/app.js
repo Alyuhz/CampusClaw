@@ -28,14 +28,16 @@ async function request(path, options = {}) {
 }
 
 function showLogin() {
+  document.body.classList.remove("authenticated");
   $("auth-card").classList.remove("hidden");
   $("workspace").classList.add("hidden");
 }
 
 function showWorkspace() {
+  document.body.classList.add("authenticated");
   $("auth-card").classList.add("hidden");
   $("workspace").classList.remove("hidden");
-  $("who").textContent = `${state.user.username} · ${state.user.class_id} · ${state.user.role}`;
+  $("who").textContent = `${state.user.username} · ${state.user.role === "teacher" ? "教师" : "学生"}`;
   $("upload-form").classList.toggle("hidden", state.user.role !== "teacher");
 }
 

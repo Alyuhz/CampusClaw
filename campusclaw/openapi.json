@@ -4510,6 +4510,198 @@
             "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
           }
         ]
+      },
+      "patch": {
+        "operationId": "renameConversation",
+        "summary": "重命名本人会话",
+        "description": "Bearer与一次性CSRF认证。title及expected_title为1–80字符。采用原名称比较，冲突返回409；相同目标名称重放不重复修改。仅限本人未删除会话，跨班/他人/不存在同体404。",
+        "tags": [
+          "会话"
+        ],
+        "responses": {
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1100,
+                  "message": "未登录",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 1304,
+                  "message": "资源不存在",
+                  "data": null
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "skill_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "skill_id",
+                        "created_at",
+                        "updated_at"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "请求标识"
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "原名称已变化，请刷新后重试"
+          },
+          "400": {
+            "description": "空白、超过80字符、控制字符或未知字段"
+          }
+        },
+        "x-idempotency": true,
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "expected_title"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "expected_title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                }
+              },
+              "example": {
+                "title": "数学复习",
+                "expected_title": "解题会话"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/conversations/{conversation_id}/messages": {
@@ -6703,6 +6895,4086 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/grades/batch/preview": {
+      "post": {
+        "operationId": "previewClassGrades",
+        "summary": "预览整班成绩",
+        "tags": [
+          "成绩"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "成绩验证失败，整批未导入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "errors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "line": {
+                                "type": "integer"
+                              },
+                              "field": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "error_count": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "同名考试",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "文件超出限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "格式不支持",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "预览结果，未写入成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "preview_token": {
+                          "type": "string"
+                        },
+                        "students": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "line": {
+                                "type": "integer"
+                              },
+                              "student_number": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              },
+                              "student_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "username": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "scores": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "available": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "username": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "student_count": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "missing_count": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "year": {
+                    "type": "integer"
+                  },
+                  "semester": {
+                    "type": "integer"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "title",
+                  "year",
+                  "semester",
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "read-only-preview"
+      }
+    },
+    "/api/v1/grades/batch/confirm": {
+      "post": {
+        "operationId": "confirmClassGrades",
+        "summary": "确认整班成绩",
+        "tags": [
+          "成绩"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "首次确认成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "year": {
+                          "type": "integer"
+                        },
+                        "semester": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "student_count": {
+                          "type": "integer"
+                        },
+                        "binding_count": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "成绩验证失败，整批未导入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "errors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "line": {
+                                "type": "integer"
+                              },
+                              "field": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "error_count": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "预览过期、文件或账号映射改变、同名考试冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "文件超出限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "格式不支持",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "重复确认返回原结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "year": {
+                          "type": "integer"
+                        },
+                        "semester": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "student_count": {
+                          "type": "integer"
+                        },
+                        "binding_count": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "无此账号或预览",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "preview_token": {
+                    "type": "string"
+                  },
+                  "bindings": {
+                    "type": "string",
+                    "description": "学号到学生账号 ID 的 JSON 对象"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "preview_token",
+                  "bindings",
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "idempotent-with-preview-token"
+      }
+    },
+    "/api/v1/grades/batch/template/{format_name}": {
+      "get": {
+        "operationId": "classGradeTemplate",
+        "summary": "下载整班成绩模板",
+        "tags": [
+          "成绩"
+        ],
+        "x-roles": [
+          "teacher"
+        ],
+        "parameters": [
+          {
+            "name": "format_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV 成绩模板",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "模板格式不存在"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/notes": {
+      "get": {
+        "operationId": "listErrorNotes",
+        "summary": "筛选我的错题",
+        "description": "",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "语文",
+                "数学",
+                "英语",
+                "物理",
+                "化学",
+                "生物",
+                "历史",
+                "政治",
+                "地理"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "review",
+                "mastered"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "subject": {
+                                "type": "string",
+                                "enum": [
+                                  "语文",
+                                  "数学",
+                                  "英语",
+                                  "物理",
+                                  "化学",
+                                  "生物",
+                                  "历史",
+                                  "政治",
+                                  "地理"
+                                ]
+                              },
+                              "question": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4000
+                              },
+                              "own_answer": {
+                                "type": "string",
+                                "maxLength": 4000
+                              },
+                              "cause": {
+                                "type": "string",
+                                "maxLength": 1000
+                              },
+                              "tags": {
+                                "type": "array",
+                                "maxItems": 5,
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 20
+                                }
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "review",
+                                  "mastered"
+                                ]
+                              },
+                              "version": {
+                                "type": "integer"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "updated_at": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createErrorNote",
+        "summary": "录入个人错题",
+        "description": "新建非幂等；前端保存时禁用重复点击。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "own_answer": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "cause": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "tags": {
+                          "type": "array",
+                          "maxItems": 5,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "review",
+                            "mastered"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "重复请求返回原结果或生成中状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "own_answer": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "cause": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "tags": {
+                          "type": "array",
+                          "maxItems": 5,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "review",
+                            "mastered"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "语文",
+                      "数学",
+                      "英语",
+                      "物理",
+                      "化学",
+                      "生物",
+                      "历史",
+                      "政治",
+                      "地理"
+                    ]
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "own_answer": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "cause": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "tags": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 20
+                    }
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "review",
+                      "mastered"
+                    ]
+                  }
+                },
+                "required": [
+                  "subject",
+                  "question"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "see-description"
+      }
+    },
+    "/api/v1/learning/notes/{note_id}": {
+      "get": {
+        "operationId": "getErrorNote",
+        "summary": "查看本人错题",
+        "description": "",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "own_answer": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "cause": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "tags": {
+                          "type": "array",
+                          "maxItems": 5,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "review",
+                            "mastered"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateErrorNote",
+        "summary": "编辑错题与掌握状态",
+        "description": "必须提交当前版本，版本不符返回 409。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "own_answer": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "cause": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "tags": {
+                          "type": "array",
+                          "maxItems": 5,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "review",
+                            "mastered"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "updated_at": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "语文",
+                      "数学",
+                      "英语",
+                      "物理",
+                      "化学",
+                      "生物",
+                      "历史",
+                      "政治",
+                      "地理"
+                    ]
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "own_answer": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "cause": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "tags": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 20
+                    }
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "review",
+                      "mastered"
+                    ]
+                  },
+                  "expected_version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "subject",
+                  "question",
+                  "expected_version"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "see-description"
+      },
+      "delete": {
+        "operationId": "deleteErrorNote",
+        "summary": "删除错题及关联练习",
+        "description": "删除后不可读取；引用此题的建议失效，关联会话不再加载该建议上下文。重复删除返回 404。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deleted": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "expected_version"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "see-description"
+      }
+    },
+    "/api/v1/learning/advice": {
+      "get": {
+        "operationId": "listLearningAdvice",
+        "summary": "查看最近二十份个人学习建议",
+        "description": "",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "generating",
+                                  "completed",
+                                  "failed",
+                                  "invalidated"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "scope": {
+                                "type": "object",
+                                "properties": {
+                                  "year": {
+                                    "type": "integer"
+                                  },
+                                  "semester": {
+                                    "type": "integer"
+                                  },
+                                  "subject": {
+                                    "type": "string",
+                                    "enum": [
+                                      "语文",
+                                      "数学",
+                                      "英语",
+                                      "物理",
+                                      "化学",
+                                      "生物",
+                                      "历史",
+                                      "政治",
+                                      "地理"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "generateLearningAdvice",
+        "summary": "基于本人成绩生成七天计划",
+        "description": "仅发送成绩证据和最多十条同科错题。模型阶段最多 20 秒。无成绩时返回 400 且不调用模型。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "properties": {
+                            "courses": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "subject": {
+                                    "type": "string",
+                                    "enum": [
+                                      "语文",
+                                      "数学",
+                                      "英语",
+                                      "物理",
+                                      "化学",
+                                      "生物",
+                                      "历史",
+                                      "政治",
+                                      "地理"
+                                    ]
+                                  },
+                                  "points": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "exam_id": {
+                                          "type": "integer"
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "maximum": {
+                                          "type": "number"
+                                        },
+                                        "percent": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "latest_percent": {
+                                    "type": "number"
+                                  },
+                                  "change": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "percent_change": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "declining": {
+                                    "type": "boolean"
+                                  },
+                                  "sample_count": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            },
+                            "priorities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "语文",
+                                  "数学",
+                                  "英语",
+                                  "物理",
+                                  "化学",
+                                  "生物",
+                                  "历史",
+                                  "政治",
+                                  "地理"
+                                ]
+                              }
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "subject": {
+                                    "type": "string",
+                                    "enum": [
+                                      "语文",
+                                      "数学",
+                                      "英语",
+                                      "物理",
+                                      "化学",
+                                      "生物",
+                                      "历史",
+                                      "政治",
+                                      "地理"
+                                    ]
+                                  },
+                                  "question": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "own_answer": {
+                                    "type": "string",
+                                    "maxLength": 4000
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "maxLength": 1000
+                                  },
+                                  "tags": {
+                                    "type": "array",
+                                    "maxItems": 5,
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 20
+                                    }
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "review",
+                                      "mastered"
+                                    ]
+                                  },
+                                  "version": {
+                                    "type": "integer"
+                                  },
+                                  "created_at": {
+                                    "type": "string"
+                                  },
+                                  "updated_at": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "content": {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "day": {
+                                    "type": "integer"
+                                  },
+                                  "items": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "subject": {
+                                          "type": "string",
+                                          "enum": [
+                                            "语文",
+                                            "数学",
+                                            "英语",
+                                            "物理",
+                                            "化学",
+                                            "生物",
+                                            "历史",
+                                            "政治",
+                                            "地理"
+                                          ]
+                                        },
+                                        "activity": {
+                                          "type": "string",
+                                          "enum": [
+                                            "recall",
+                                            "review",
+                                            "errors",
+                                            "practice",
+                                            "check"
+                                          ]
+                                        },
+                                        "minutes": {
+                                          "type": "integer"
+                                        },
+                                        "exam_refs": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "topics": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "note_id": {
+                                                "type": "integer"
+                                              },
+                                              "tag": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "scope": {
+                          "type": "object",
+                          "properties": {
+                            "year": {
+                              "type": "integer"
+                            },
+                            "semester": {
+                              "type": "integer"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "enum": [
+                                "语文",
+                                "数学",
+                                "英语",
+                                "物理",
+                                "化学",
+                                "生物",
+                                "历史",
+                                "政治",
+                                "地理"
+                              ]
+                            }
+                          }
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        },
+                        "activities": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "重复请求返回原结果或生成中状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "properties": {
+                            "courses": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "subject": {
+                                    "type": "string",
+                                    "enum": [
+                                      "语文",
+                                      "数学",
+                                      "英语",
+                                      "物理",
+                                      "化学",
+                                      "生物",
+                                      "历史",
+                                      "政治",
+                                      "地理"
+                                    ]
+                                  },
+                                  "points": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "exam_id": {
+                                          "type": "integer"
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "maximum": {
+                                          "type": "number"
+                                        },
+                                        "percent": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "latest_percent": {
+                                    "type": "number"
+                                  },
+                                  "change": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "percent_change": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "declining": {
+                                    "type": "boolean"
+                                  },
+                                  "sample_count": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            },
+                            "priorities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "语文",
+                                  "数学",
+                                  "英语",
+                                  "物理",
+                                  "化学",
+                                  "生物",
+                                  "历史",
+                                  "政治",
+                                  "地理"
+                                ]
+                              }
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "subject": {
+                                    "type": "string",
+                                    "enum": [
+                                      "语文",
+                                      "数学",
+                                      "英语",
+                                      "物理",
+                                      "化学",
+                                      "生物",
+                                      "历史",
+                                      "政治",
+                                      "地理"
+                                    ]
+                                  },
+                                  "question": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "own_answer": {
+                                    "type": "string",
+                                    "maxLength": 4000
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "maxLength": 1000
+                                  },
+                                  "tags": {
+                                    "type": "array",
+                                    "maxItems": 5,
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 20
+                                    }
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "review",
+                                      "mastered"
+                                    ]
+                                  },
+                                  "version": {
+                                    "type": "integer"
+                                  },
+                                  "created_at": {
+                                    "type": "string"
+                                  },
+                                  "updated_at": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "content": {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "day": {
+                                    "type": "integer"
+                                  },
+                                  "items": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "subject": {
+                                          "type": "string",
+                                          "enum": [
+                                            "语文",
+                                            "数学",
+                                            "英语",
+                                            "物理",
+                                            "化学",
+                                            "生物",
+                                            "历史",
+                                            "政治",
+                                            "地理"
+                                          ]
+                                        },
+                                        "activity": {
+                                          "type": "string",
+                                          "enum": [
+                                            "recall",
+                                            "review",
+                                            "errors",
+                                            "practice",
+                                            "check"
+                                          ]
+                                        },
+                                        "minutes": {
+                                          "type": "integer"
+                                        },
+                                        "exam_refs": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "topics": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "note_id": {
+                                                "type": "integer"
+                                              },
+                                              "tag": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "scope": {
+                          "type": "object",
+                          "properties": {
+                            "year": {
+                              "type": "integer"
+                            },
+                            "semester": {
+                              "type": "integer"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "enum": [
+                                "语文",
+                                "数学",
+                                "英语",
+                                "物理",
+                                "化学",
+                                "生物",
+                                "历史",
+                                "政治",
+                                "地理"
+                              ]
+                            }
+                          }
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        },
+                        "activities": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer",
+                    "minimum": 1900,
+                    "maximum": 9999
+                  },
+                  "semester": {
+                    "type": "integer",
+                    "enum": [
+                      1,
+                      2
+                    ]
+                  },
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "语文",
+                      "数学",
+                      "英语",
+                      "物理",
+                      "化学",
+                      "生物",
+                      "历史",
+                      "政治",
+                      "地理"
+                    ]
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "客户端请求编号。重试同一请求使用原编号，新一轮生成使用新编号。"
+                  }
+                },
+                "required": [
+                  "year",
+                  "semester",
+                  "request_id"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "request_id"
+      }
+    },
+    "/api/v1/learning/advice/{advice_id}": {
+      "get": {
+        "operationId": "getLearningAdvice",
+        "summary": "读取个人建议快照及过时标记",
+        "description": "",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "advice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "properties": {
+                            "courses": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "subject": {
+                                    "type": "string",
+                                    "enum": [
+                                      "语文",
+                                      "数学",
+                                      "英语",
+                                      "物理",
+                                      "化学",
+                                      "生物",
+                                      "历史",
+                                      "政治",
+                                      "地理"
+                                    ]
+                                  },
+                                  "points": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "exam_id": {
+                                          "type": "integer"
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "maximum": {
+                                          "type": "number"
+                                        },
+                                        "percent": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "latest_percent": {
+                                    "type": "number"
+                                  },
+                                  "change": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "percent_change": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "declining": {
+                                    "type": "boolean"
+                                  },
+                                  "sample_count": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            },
+                            "priorities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "语文",
+                                  "数学",
+                                  "英语",
+                                  "物理",
+                                  "化学",
+                                  "生物",
+                                  "历史",
+                                  "政治",
+                                  "地理"
+                                ]
+                              }
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "subject": {
+                                    "type": "string",
+                                    "enum": [
+                                      "语文",
+                                      "数学",
+                                      "英语",
+                                      "物理",
+                                      "化学",
+                                      "生物",
+                                      "历史",
+                                      "政治",
+                                      "地理"
+                                    ]
+                                  },
+                                  "question": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  },
+                                  "own_answer": {
+                                    "type": "string",
+                                    "maxLength": 4000
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "maxLength": 1000
+                                  },
+                                  "tags": {
+                                    "type": "array",
+                                    "maxItems": 5,
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 20
+                                    }
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "review",
+                                      "mastered"
+                                    ]
+                                  },
+                                  "version": {
+                                    "type": "integer"
+                                  },
+                                  "created_at": {
+                                    "type": "string"
+                                  },
+                                  "updated_at": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "content": {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "day": {
+                                    "type": "integer"
+                                  },
+                                  "items": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "subject": {
+                                          "type": "string",
+                                          "enum": [
+                                            "语文",
+                                            "数学",
+                                            "英语",
+                                            "物理",
+                                            "化学",
+                                            "生物",
+                                            "历史",
+                                            "政治",
+                                            "地理"
+                                          ]
+                                        },
+                                        "activity": {
+                                          "type": "string",
+                                          "enum": [
+                                            "recall",
+                                            "review",
+                                            "errors",
+                                            "practice",
+                                            "check"
+                                          ]
+                                        },
+                                        "minutes": {
+                                          "type": "integer"
+                                        },
+                                        "exam_refs": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "topics": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "note_id": {
+                                                "type": "integer"
+                                              },
+                                              "tag": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "scope": {
+                          "type": "object",
+                          "properties": {
+                            "year": {
+                              "type": "integer"
+                            },
+                            "semester": {
+                              "type": "integer"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "enum": [
+                                "语文",
+                                "数学",
+                                "英语",
+                                "物理",
+                                "化学",
+                                "生物",
+                                "历史",
+                                "政治",
+                                "地理"
+                              ]
+                            }
+                          }
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        },
+                        "activities": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/advice/{advice_id}/conversation": {
+      "post": {
+        "operationId": "openAdviceConversation",
+        "summary": "携带建议继续对话",
+        "description": "重复点击返回已关联且未删除的本人会话。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "advice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "conversation_id": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "see-description"
+      }
+    },
+    "/api/v1/learning/notes/{note_id}/practices": {
+      "get": {
+        "operationId": "listNotePractices",
+        "summary": "查看本题最近二十道练习",
+        "description": "",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "generating",
+                                  "completed",
+                                  "failed",
+                                  "invalidated"
+                                ]
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "subject": {
+                                "type": "string",
+                                "enum": [
+                                  "语文",
+                                  "数学",
+                                  "英语",
+                                  "物理",
+                                  "化学",
+                                  "生物",
+                                  "历史",
+                                  "政治",
+                                  "地理"
+                                ]
+                              },
+                              "question": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "generateNotePractice",
+        "summary": "生成原创针对性练习",
+        "description": "生成结果首次仅返回题目，不包含参考解答。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "重复请求返回原结果或生成中状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "客户端请求编号。重试同一请求使用原编号，新一轮生成使用新编号。"
+                  }
+                },
+                "required": [
+                  "request_id"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "request_id"
+      }
+    },
+    "/api/v1/learning/practices/{practice_id}": {
+      "get": {
+        "operationId": "getNotePractice",
+        "summary": "查看本人练习题目",
+        "description": "",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "practice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/practices/{practice_id}/feedback": {
+      "post": {
+        "operationId": "reviewPracticeAnswer",
+        "summary": "提交练习解答获取 AI 反馈",
+        "description": "反馈不修改成绩或错题掌握状态。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "practice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "object",
+                          "properties": {
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "correct",
+                                "needs_review"
+                              ]
+                            },
+                            "feedback": {
+                              "type": "string"
+                            },
+                            "next_step": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "重复请求返回原结果或生成中状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "object",
+                          "properties": {
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "correct",
+                                "needs_review"
+                              ]
+                            },
+                            "feedback": {
+                              "type": "string"
+                            },
+                            "next_step": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "客户端请求编号。重试同一请求使用原编号，新一轮生成使用新编号。"
+                  },
+                  "answer": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "request_id",
+                  "answer"
+                ]
+              }
+            }
+          }
+        },
+        "x-idempotency": "request_id"
+      }
+    },
+    "/api/v1/learning/feedback/{feedback_id}": {
+      "get": {
+        "operationId": "getPracticeFeedback",
+        "summary": "读取本人练习反馈",
+        "description": "",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "object",
+                          "properties": {
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "correct",
+                                "needs_review"
+                              ]
+                            },
+                            "feedback": {
+                              "type": "string"
+                            },
+                            "next_step": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/practices/{practice_id}/solution": {
+      "post": {
+        "operationId": "revealPracticeSolution",
+        "summary": "主动查看 AI 参考解析",
+        "description": "必须由用户主动操作，并通过 CSRF 校验。",
+        "tags": [
+          "学习建议与错题"
+        ],
+        "x-roles": [
+          "student"
+        ],
+        "parameters": [
+          {
+            "name": "practice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "auto"
+            },
+            "description": "Swagger 试调自动替换为新令牌。其他客户端必须发送真实一次性令牌。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "generating",
+                            "completed",
+                            "failed",
+                            "invalidated"
+                          ]
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "语文",
+                            "数学",
+                            "英语",
+                            "物理",
+                            "化学",
+                            "生物",
+                            "历史",
+                            "政治",
+                            "地理"
+                          ]
+                        },
+                        "question": {
+                          "type": "string"
+                        },
+                        "answer": {
+                          "type": "string"
+                        },
+                        "rubric": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效或所选学期无成绩",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "仅供学生本人使用或 CSRF 校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或属于其他账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或生成状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "模型不可用或输出未通过核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "see-description"
       }
     }
   }

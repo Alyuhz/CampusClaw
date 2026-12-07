@@ -70,10 +70,18 @@ def protect_api() -> None:
                 "mcp.disconnect",
                 "grades.bind_student",
                 "grades.import_exam",
+                "grades.batch_preview",
+                "grades.batch_confirm",
             }
             and g.user["role"] != "teacher"
         ):
             raise ApiError(code=1204, message="无权执行此操作", status=403)
+        if (
+            request.endpoint
+            and request.endpoint.startswith("learning.")
+            and g.user["role"] != "student"
+        ):
+            raise ApiError(code=1204, message="此功能仅供学生本人使用", status=403)
         from .db import consume_csrf
 
         binding, token = (
