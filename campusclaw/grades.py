@@ -1,12 +1,26 @@
+import hashlib
+import json
 import re
+from io import BytesIO
+from uuid import uuid4
 
-from flask import Blueprint, Response, g, request
+from flask import Blueprint, Response, current_app, g, request
+from itsdangerous import BadData, URLSafeTimedSerializer
+from openpyxl import Workbook
 
 from . import db
 from .auth import auth_required
-from .grade_import import MAX_BYTES, STUDENT_NUMBER, SUBJECTS, RowErrors, read_rows
+from .grade_import import (
+    MAX_BYTES,
+    STUDENT_NUMBER,
+    SUBJECTS,
+    RowErrors,
+    read_rows,
+    read_upload,
+    wide_rows,
+)
 from .guidance import invalid, json_fields, positive, string
-from .http import api_response
+from .http import ApiError, api_response, not_found
 
 bp = Blueprint("grades", __name__, url_prefix="/api/v1/grades")
 
@@ -132,3 +146,116 @@ def analysis():
     year, semester = term(request.args, required=True)
     rows = db.grade_analysis(g.user["class_id"], scope(), year, semester, selected_subject())
     return api_response({"items": rows})
+
+
+def batch_signer():
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="grade-import-preview")
+
+
+def batch_file(required):
+    request.max_content_length = MAX_BYTES + 512 * 1024
+    if set(request.form) != set(required) or any(
+        len(request.form.getlist(key)) != 1 for key in request.form
+    ):
+        raise invalid()
+    if set(request.files) != {"file"} or len(request.files.getlist("file")) != 1:
+        raise invalid()
+    return read_upload(request.files["file"])
+
+
+def row_error(error):
+    return api_response(
+        {"errors": error.items, "error_count": error.count},
+        code=1101,
+        message="成绩文件有错误，整批未导入",
+        status=400,
+    )
+
+
+@bp.get("/batch/template/<format_name>")
+@auth_required("teacher")
+def batch_template(format_name):
+    headers = ("学号", "姓名", *SUBJECTS)
+    if format_name == "csv":
+        result = "\ufeff" + ",".join(headers) + "\r\n"
+        mime = "text/csv"
+    elif format_name == "xlsx":
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "班级成绩"
+        sheet.column_dimensions["A"].number_format = "@"
+        sheet.append(headers)
+        output = BytesIO()
+        book.save(output)
+        result = output.getvalue()
+        mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    else:
+        raise not_found()
+    return Response(
+        result,
+        mimetype=mime,
+        headers={
+            "Content-Disposition": f"attachment; filename=class-grades.{format_name}",
+        },
+    )
+
+
+@bp.post("/batch/preview")
+@auth_required("teacher")
+def batch_preview():
+    suffix, raw = batch_file(("title", "year", "semester"))
+    title = string(request.form, "title", 1, 80)
+    year, semester = term(request.form, required=True)
+    try:
+        students, scores, missing = wide_rows(suffix, raw)
+        roster, available = db.preview_grade_roster(g.user["class_id"], students)
+    except RowErrors as error:
+        return row_error(error)
+    claim = {
+        "id": uuid4().hex,
+        "actor": g.user["id"],
+        "class": g.user["class_id"],
+        "exam": [title, year, semester],
+        "digest": hashlib.sha256(raw).hexdigest(),
+        "format": suffix,
+        "roster": db.grade_roster_digest(roster),
+    }
+    return api_response(
+        {
+            "preview_token": batch_signer().dumps(claim),
+            "students": list(roster.values()),
+            "available": available,
+            "student_count": len(students),
+            "count": len(scores),
+            "missing_count": missing,
+        }
+    )
+
+
+@bp.post("/batch/confirm")
+@auth_required("teacher")
+def batch_confirm():
+    suffix, raw = batch_file(("preview_token", "bindings"))
+    try:
+        claim = batch_signer().loads(request.form["preview_token"], max_age=900)
+    except BadData as error:
+        raise ApiError(code=1409, status=409, message="预览已失效，请重新预览") from error
+    if claim["actor"] != g.user["id"] or claim["class"] != g.user["class_id"]:
+        raise not_found()
+    if claim["format"] != suffix or claim["digest"] != hashlib.sha256(raw).hexdigest():
+        raise ApiError(code=1409, status=409, message="文件已变化，请重新预览")
+    try:
+        bindings = json.loads(request.form["bindings"])
+        if not isinstance(bindings, dict) or len(bindings) > 5000:
+            raise invalid()
+        bindings = {key: positive(value) for key, value in bindings.items()}
+    except (ValueError, RecursionError) as error:
+        raise invalid() from error
+    try:
+        students, scores, _ = wide_rows(suffix, raw)
+        result, created = db.confirm_grade_batch(
+            g.token_id, g.event_id, claim, students, scores, bindings
+        )
+    except RowErrors as error:
+        return row_error(error)
+    return api_response(result, status=201 if created else 200)

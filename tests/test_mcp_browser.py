@@ -4,6 +4,7 @@ from threading import Thread
 from werkzeug.serving import make_server
 
 from tests.test_guided_assistant_http import login_page, swagger_try
+from tests.ui_support import choose_option
 
 
 def test_mcp_teacher_ui_and_swagger(app, tool_server):
@@ -59,7 +60,7 @@ def test_mcp_teacher_ui_and_swagger(app, tool_server):
             page.get_by_role("link", name="解题助手").click()
             page.locator("#guidance-settings summary").click()
             expect(page.locator("#mcp-servers")).to_contain_text("formula_hint")
-            page.locator("#skill-edit").select_option(skill_id)
+            choose_option(page.locator("#skill-edit"), skill_id)
             expect(page.locator('input[value="formula_hint@campus-tools"]')).to_be_checked()
             page.locator("#mcp-servers button").click()
             expect(page.locator("#mcp-servers")).to_contain_text("未连接")

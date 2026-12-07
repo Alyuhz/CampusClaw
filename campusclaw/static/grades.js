@@ -11,6 +11,12 @@
   const importForm = $("grades-import");
   const status = $("grades-status");
   const importStatus = $("grades-import-status");
+  const gradeFormat = $("grades-format");
+  const confirmBatch = $("grades-batch-confirm");
+  const batchRows = $("grades-batch-rows");
+  const batchStatus = $("grades-batch-status");
+  let preview = null;
+  let uploadRevision = 0;
   const svgNS = "http://www.w3.org/2000/svg";
   let session = 0;
   let query = 0;
@@ -106,6 +112,9 @@
   async function load(append = false) {
     if (!state.user || !ready) return;
     const version = ++query;
+    document.dispatchEvent(new CustomEvent("grades:selection", {
+      detail: {term: term.value, subject: subject.value}
+    }));
     if (!append) {
       offset = 0;
       rows([], false);
@@ -120,6 +129,7 @@
       requestParams.set("year", year);
       requestParams.set("semester", semester);
     } else if (analysis) {
+      document.dispatchEvent(new CustomEvent("grades:selection", {detail: {term: "", subject: ""}}));
       status.textContent = "暂无学期成绩";
       return;
     }
@@ -197,6 +207,8 @@
     draw([]);
     bind.reset();
     importForm.reset();
+    clearPreview();
+    updateFormat();
     importForm.elements.year.value = new Date().getFullYear();
     importStatus.textContent = "";
     $("grades-import-errors").replaceChildren();
@@ -217,7 +229,7 @@
     const fields = new FormData(bind);
     const id = fields.get("student_id");
     fields.delete("student_id");
-    const button = bind.querySelector("button");
+    const button = bind.querySelector('button[type="submit"]');
     const current = session;
     button.disabled = true;
     try {
@@ -231,39 +243,150 @@
     } finally { button.disabled = false; }
   });
 
+  function clearPreview() {
+    preview = null;
+    uploadRevision++;
+    batchRows.replaceChildren();
+    batchStatus.textContent = "";
+    $("grades-batch-preview").hidden = true;
+    confirmBatch.disabled = true;
+  }
+
+  function updateFormat() {
+    const wide = gradeFormat.value === "wide";
+    $("grades-submit").textContent = wide ? "预览整班成绩" : "导入成绩";
+    $("grades-xlsx-template").hidden = !wide;
+  }
+
+  function showImportError(error) {
+    importStatus.textContent = error.data?.error_count
+      ? `${error.message}（${error.data.error_count} 处）` : error.message;
+    $("grades-import-errors").replaceChildren();
+    for (const item of error.data?.errors || []) {
+      const li = document.createElement("li");
+      li.textContent = `第 ${item.line} 行 · ${item.field} · ${item.message}`;
+      $("grades-import-errors").append(li);
+    }
+  }
+
+  function selectedBindings() {
+    const selectors = Array.from(batchRows.querySelectorAll("select"));
+    const ids = selectors.map((select) => select.value).filter(Boolean);
+    if (new Set(ids).size !== ids.length) {
+      batchStatus.textContent = "请为每个学号选择不同的学生账号。";
+      return null;
+    }
+    if (ids.length !== selectors.length) {
+      batchStatus.textContent = `还有 ${selectors.length - ids.length} 名学生待匹配。`;
+      return null;
+    }
+    batchStatus.textContent = "";
+    return Object.fromEntries(selectors.map((select) => [select.dataset.number, Number(select.value)]));
+  }
+
+  function showPreview(result, file) {
+    preview = {token: result.preview_token, file};
+    $("grades-batch-summary").textContent =
+      `${result.student_count} 名学生 · ${result.count} 条成绩 · ${result.missing_count} 项未录入`;
+    for (const student of result.students) {
+      const tr = batchRows.insertRow();
+      const scores = Object.entries(student.scores).map(
+        ([course, score]) => `${course} ${score}`
+      ).join(" · ");
+      for (const text of [student.student_number, student.name, scores]) {
+        tr.insertCell().textContent = text;
+      }
+      const account = tr.insertCell();
+      if (student.student_id) {
+        account.textContent = student.username + "（已绑定）";
+        continue;
+      }
+      const select = document.createElement("select");
+      select.dataset.number = student.student_number;
+      select.setAttribute("aria-label", `匹配账号 ${student.student_number} ${student.name}`);
+      select.replaceChildren(option("", "请选择本班学生"), ...result.available.map(
+        (candidate) => option(candidate.id, candidate.username)
+      ));
+      select.addEventListener("change", () => { confirmBatch.disabled = !selectedBindings(); });
+      account.append(select);
+    }
+    $("grades-batch-preview").hidden = false;
+    confirmBatch.disabled = !selectedBindings();
+  }
+
+  importForm.addEventListener("change", () => {
+    clearPreview();
+    updateFormat();
+    importStatus.textContent = "";
+    $("grades-import-errors").replaceChildren();
+  });
   importForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const current = session;
-    const button = importForm.querySelector("button");
+    clearPreview();
+    const current = uploadRevision;
+    const wide = gradeFormat.value === "wide";
+    const button = $("grades-submit");
+    const formData = new FormData(importForm);
     button.disabled = true;
     $("grades-import-errors").replaceChildren();
     try {
-      const result = await request(api + "/exams", {method: "POST", body: new FormData(importForm)});
-      if (current !== session) return;
-      importStatus.textContent = `已导入 ${result.count} 条成绩`;
-      refresh();
-    } catch (error) {
-      if (current !== session) return;
-      importStatus.textContent = error.data?.error_count
-        ? `${error.message}（${error.data.error_count} 处）` : error.message;
-      for (const item of error.data?.errors || []) {
-        const li = document.createElement("li");
-        li.textContent = `第 ${item.line} 行 · ${item.field} · ${item.message}`;
-        $("grades-import-errors").append(li);
+      const result = await request(api + (wide ? "/batch/preview" : "/exams"), {
+        method: "POST", body: formData,
+      });
+      if (current !== uploadRevision) return;
+      if (wide) {
+        importStatus.textContent = "请核对预览并确认导入";
+        showPreview(result, formData.get("file"));
+      } else {
+        importStatus.textContent = `已导入 ${result.count} 条成绩`;
+        refresh();
       }
+    } catch (error) {
+      if (current === uploadRevision) showImportError(error);
     } finally { button.disabled = false; }
   });
 
-  $("grades-template").addEventListener("click", async () => {
+  confirmBatch.addEventListener("click", async () => {
+    if (!preview) return;
+    const bindings = selectedBindings();
+    if (!bindings) return;
+    const current = uploadRevision;
+    const body = new FormData();
+    body.set("preview_token", preview.token);
+    body.set("file", preview.file);
+    body.set("bindings", JSON.stringify(bindings));
+    confirmBatch.disabled = true;
+    for (const field of batchRows.querySelectorAll("select")) field.disabled = true;
     try {
-      const response = await fetch(api + "/template", {headers: {Authorization: `Bearer ${state.token}`}});
+      const result = await request(api + "/batch/confirm", {method: "POST", body});
+      if (current !== uploadRevision) return;
+      clearPreview();
+      importStatus.textContent = `已导入 ${result.student_count} 名学生的 ${result.count} 条成绩`;
+      await loadStudents();
+      if (current + 1 === uploadRevision) refresh();
+    } catch (error) {
+      if (current === uploadRevision) {
+        showImportError(error);
+        for (const field of batchRows.querySelectorAll("select")) field.disabled = false;
+        confirmBatch.disabled = !selectedBindings();
+      }
+    }
+  });
+
+  async function downloadTemplate(format) {
+    const wide = gradeFormat.value === "wide";
+    const endpoint = wide ? `/batch/template/${format}` : "/template";
+    try {
+      const response = await fetch(api + endpoint, {headers: {Authorization: `Bearer ${state.token}`}});
       if (!response.ok) throw new Error("模板下载失败");
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
-      link.download = "grade-template.csv";
+      link.download = wide ? `class-grades.${format}` : "grade-template.csv";
       link.click();
       URL.revokeObjectURL(url);
     } catch (error) { importStatus.textContent = error.message; }
-  });
+  }
+  $("grades-template").addEventListener("click", () => downloadTemplate("csv"));
+  $("grades-xlsx-template").addEventListener("click", () => downloadTemplate("xlsx"));
 })();

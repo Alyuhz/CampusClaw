@@ -9,20 +9,37 @@
           <label>学生账号 <select name="student_id" required></select></label>
           <label>学号 <input name="student_number" maxlength="32" required></label>
           <label>姓名 <input name="name" maxlength="64" required></label>
-          <button>保存绑定</button>
+          <button type="submit">保存绑定</button>
         </form>
         <form id="grades-import">
           <h2>上传成绩表</h2>
           <label>考试名称 <input name="title" maxlength="80" required></label>
           <label>年份 <input name="year" type="number" min="1900" max="9999" required></label>
           <label>学期 <select name="semester"><option value="1">第一学期</option><option value="2">第二学期</option></select></label>
+          <label>表格格式 <select id="grades-format"><option value="wide">整班宽表 · 一人一行</option><option value="long">逐科长表 · 一科一行</option></select></label>
           <label>成绩文件 <input name="file" type="file" accept=".csv,.xlsx" required></label>
           <small>CSV 或 XLSX。Excel 读取首个可见工作表，学号列请使用文本格式。</small>
-          <div><button>导入成绩</button> <button type="button" class="ghost" id="grades-template">下载 CSV 模板</button></div>
+          <div>
+            <button type="submit" id="grades-submit">预览整班成绩</button>
+            <button type="button" class="ghost" id="grades-template">下载 CSV 模板</button>
+            <button type="button" class="ghost" id="grades-xlsx-template">下载 Excel 模板</button>
+          </div>
         </form>
       </div>
       <p id="grades-import-status" role="status"></p>
       <ol id="grades-import-errors"></ol>
+      <section id="grades-batch-preview" hidden>
+        <h2>确认整班成绩</h2>
+        <p id="grades-batch-summary"></p>
+        <p id="grades-batch-status" role="status"></p>
+        <div class="grades-scroll grades-preview-list">
+          <table id="grades-batch-table">
+            <thead><tr><th>学号</th><th>姓名</th><th>成绩</th><th>学生账号</th></tr></thead>
+            <tbody id="grades-batch-rows"></tbody>
+          </table>
+        </div>
+        <button type="button" id="grades-batch-confirm" disabled>确认导入</button>
+      </section>
     </details>
   </div>
   <section class="card">
@@ -34,13 +51,23 @@
       <label>内容 <select id="grades-view"><option value="analysis">考情分析</option><option value="history">成绩记录</option></select></label>
     </div>
     <p id="grades-status" role="status"></p>
+    <section id="learning-advice" hidden class="learning-panel">
+      <h2>我的学习建议</h2>
+      <p class="muted">生成时会把所选学期的科目成绩摘要和最多十条同科错题发送给已配置的 AI 服务。</p>
+      <button type="button" id="advice-generate" disabled>生成学习建议</button>
+      <button type="button" class="ghost" id="advice-history">最近的建议</button>
+      <p id="advice-status" role="status"></p>
+      <ul id="advice-history-list"></ul>
+      <div id="advice-content"></div>
+      <button type="button" id="advice-chat" hidden>带着分析继续问</button>
+    </section>
     <div id="grades-chart-box">
       <p id="grades-chart-caption"></p>
       <div id="grades-legend"></div>
       <div id="grades-chart"></div>
       <p id="grades-tooltip" role="status"></p>
     </div>
-    <div class="grades-scroll">
+    <div class="grades-scroll" tabindex="0" role="region" aria-label="成绩表，可左右滚动">
       <table id="grades-table">
         <thead><tr><th>学期</th><th>考试</th><th>科目</th><th>成绩</th><th id="grade-last-column">得分率</th></tr></thead>
         <tbody id="grades-rows"></tbody>

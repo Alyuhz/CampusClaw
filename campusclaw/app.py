@@ -12,6 +12,7 @@ from . import (
     conversations,
     grades,
     guidance,
+    learning,
     materials,
     mcp_management,
     search,
@@ -41,6 +42,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app.register_blueprint(assistant.bp)
     app.register_blueprint(api_docs.bp)
     app.register_blueprint(guidance.bp)
+    app.register_blueprint(learning.bp)
     app.register_blueprint(grades.bp)
     app.register_blueprint(conversations.bp)
     app.register_blueprint(mcp_management.bp)

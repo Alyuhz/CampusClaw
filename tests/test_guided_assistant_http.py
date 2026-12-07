@@ -16,6 +16,7 @@ import pytest
 
 from apitest.guided_assistant_support import MATERIAL, QUESTION, frames
 from scripts.delivery_common import ROOT, Client
+from tests.ui_support import navigate
 
 
 class Provider(BaseHTTPRequestHandler):
@@ -98,7 +99,7 @@ def faultable_finalize(run_id, state, status, content, usage=None):
             raise OSError('sandboxed database fault')
     return finalize(run_id, state, status, content, usage)
 db.finish_conversation = faultable_finalize
-app = create_app()
+app = create_app({"ASSISTANT_MODE_DECIDER": lambda *_args: "guided"})
 @app.after_request
 def worker(response):
     response.headers['X-Test-Worker'] = str(os.getpid())
@@ -440,7 +441,7 @@ def test_swagger_try_it_out_and_guided_ui(runtime):
             page.route("**/api/v1/prompt", hold_prompt)
             page.goto(root)
             login_page(page, "teacher-a", password)
-            page.get_by_role("link", name="解题助手").click()
+            navigate(page, "解题助手")
             expect(page).to_have_url(root + "/?page=assistant")
             expect(page.locator("#class-prompt")).to_be_hidden()
             page.locator("#guidance-settings summary").click()
@@ -448,7 +449,7 @@ def test_swagger_try_it_out_and_guided_ui(runtime):
             expect(page.locator("#guidance-status")).to_contain_text("正在载入配置")
             expect(page.locator("#class-prompt")).to_be_disabled()
             expect(page.locator("#prompt-form button")).to_be_disabled()
-            expect(page.locator("#skill-form button")).to_be_disabled()
+            expect(page.get_by_role("button", name="保存技能", exact=True)).to_be_disabled()
             if not pending_prompt:
                 page.wait_for_event("request", predicate=lambda r: r.url.endswith("/api/v1/prompt"))
             pending_prompt.pop().continue_()
@@ -458,9 +459,9 @@ def test_swagger_try_it_out_and_guided_ui(runtime):
             expect(page.locator("#guidance-status")).to_contain_text("已保存")
             page.locator("#skill-name").fill(f"课堂引导 {size['width']}")
             page.locator("#skill-instructions").fill("先问学生尝试过哪一步")
-            page.locator("#skill-form button").click()
+            page.get_by_role("button", name="保存技能", exact=True).click()
             expect(page.locator("#guidance-status")).to_contain_text("技能已保存")
-            page.get_by_role("link", name="班级资料").click()
+            navigate(page, "班级资料")
             expect(page.locator("#class-prompt")).to_be_hidden()
             page.locator("#title").fill(f"方程讲义 {size['width']}")
             page.locator("#file").set_input_files(
@@ -472,11 +473,13 @@ def test_swagger_try_it_out_and_guided_ui(runtime):
             )
             page.locator("#upload-form button").click()
             expect(page.locator("#materials")).to_contain_text("方程讲义")
+            if page.locator("#nav-toggle").is_visible():
+                page.locator("#nav-toggle").click()
             page.locator("#logout").click()
             login_page(page, "student-a", password)
-            page.get_by_role("link", name="解题助手").click()
+            navigate(page, "解题助手")
             expect(page.locator("#guidance-settings")).to_be_hidden()
-            page.locator("#conversation-new button").click()
+            page.get_by_role("button", name="新建会话", exact=True).click()
             page.locator("#conversation-question").fill(QUESTION)
             page.locator("#conversation-send").click()
             answer = page.locator('.chat-message[data-role="assistant"]').last
@@ -491,11 +494,15 @@ def test_swagger_try_it_out_and_guided_ui(runtime):
             )
             page.locator("#conversation-stop").click()
             expect(page.locator("#conversation-status")).to_contain_text("已停止")
-            selected = page.locator("#conversation-list").input_value()
+            selected = page.locator("#conversation-list [aria-current=true]").get_attribute(
+                "data-id"
+            )
             page.reload()
             login_page(page, "student-a", password)
-            expect(page.locator(f'#conversation-list option[value="{selected}"]')).to_have_count(1)
-            page.locator("#conversation-list").select_option(selected)
+            expect(page.locator(f'#conversation-list button[data-id="{selected}"]')).to_have_count(
+                1
+            )
+            page.locator(f'#conversation-list button[data-id="{selected}"]').click()
             expect(page.locator("#conversation-history")).to_contain_text("先整理已知条件")
             context.close()
         browser.close()

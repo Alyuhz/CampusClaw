@@ -53,6 +53,19 @@ def detail(conversation_id):
     )
 
 
+@bp.patch("/<int:conversation_id>")
+@auth_required()
+def rename(conversation_id):
+    data = json_fields(("title", "expected_title"))
+    title = string(data, "title", 1, 80)
+    expected = string(data, "expected_title", 1, 80)
+    if any(ord(char) < 32 or ord(char) == 127 for char in title):
+        raise invalid()
+    return api_response(
+        db.rename_conversation(g.token_id, positive(conversation_id), title, expected, g.event_id)
+    )
+
+
 @bp.delete("/<int:conversation_id>")
 @auth_required()
 def delete(conversation_id):
@@ -142,9 +155,24 @@ def send(conversation_id):
     if "replay" in setup:
         g.audit_operation = "conversations.replay"
         return replay(setup["replay"])
-    direct = streaming.assistant_identity(content) or streaming.basic_arithmetic(content)
-    citations = [] if direct else retrieve(class_id, content, setup["history"])
     model = bool(current_app.config["GLM_API_KEY"])
+    mode = streaming.select_mode(content, setup["history"]) if model else "guided"
+    setup["mode"] = mode
+    if setup.get("learning_context"):
+        limit = int(current_app.config["SEARCH_RESULT_LIMIT"])
+        subjects = setup["learning_context"]["evidence"]["priorities"]
+        citations = search(class_id, content, limit)
+        if not citations and subjects:
+            citations = search(class_id, " ".join(subjects), limit)
+    elif mode == "direct":
+        citations = []
+    elif mode == "class_facts":
+        citations = search(class_id, content, int(current_app.config["SEARCH_RESULT_LIMIT"]))
+    else:
+        citations = retrieve(class_id, content, setup["history"])
+    if citations and setup.get("learning_context"):
+        mode = "guided"
+        setup["mode"] = mode
     visible_citations = streaming.safe_references(citations)
     run, replayed = db.reserve_conversation(
         session_id,
@@ -161,9 +189,14 @@ def send(conversation_id):
         g.audit_operation = "conversations.replay"
         return replay(run)
     started = time.monotonic()
-    refs = [item for item in setup["skill"]["tools"] if item != "knowledge_search" and not direct]
+    refs = [
+        item
+        for item in setup["skill"]["tools"]
+        if item != "knowledge_search" and mode != "class_facts"
+    ]
     try:
-        source = streaming.open_source(content, setup, citations) if model and not refs else None
+        call_model = model and not refs and (mode != "class_facts" or citations)
+        source = streaming.open_source(content, setup, citations) if call_model else None
     except ApiError as error:
         if citations:
             db.finish_conversation(run["id"], "failed", error.status, "")
@@ -173,6 +206,9 @@ def send(conversation_id):
         run["degraded"] = True
     g.deferred_finalization = True
     stream = ConversationStream(run, session_id, event_id, content, visible_citations, source)
+    stream.mode = mode
+    if source is not None and mode == "direct":
+        stream.retry = lambda: streaming.open_source(content, {**setup, "retry": True}, citations)
     if refs:
         stream.tool_request = (refs, setup, citations, model)
     result = response(stream.events(started))
@@ -192,6 +228,8 @@ class ConversationStream:
         self.sequence = 0
         self.terminal = False
         self.tool_request = None
+        self.mode = "guided"
+        self.retry = None
         self.cancelled = Event()
         self.app = current_app._get_current_object()
 
@@ -238,7 +276,7 @@ class ConversationStream:
             try:
                 with self.app.app_context():
                     messages = mcp_orchestration.orchestrate(
-                        run, self.question, setup, citations, model and bool(citations)
+                        run, self.question, setup, citations, model
                     )
                     if model and not self.cancelled.is_set():
                         try:
@@ -271,6 +309,26 @@ class ConversationStream:
     def events(self, started):
         heartbeat_at = started + 5
         fallback = streaming.fallback(self.question, self.citations)
+        if self.mode == "class_facts" and not self.citations:
+            fallback = iter(
+                (
+                    {
+                        "kind": "hint",
+                        "text": "本班资料中没有找到相关依据，请补充讲义或向老师确认。",
+                        "references": [],
+                    },
+                )
+            )
+        elif self.run.get("degraded") and not self.citations:
+            fallback = iter(
+                (
+                    {
+                        "kind": "hint",
+                        "text": "模型暂不可用，请稍后重试。",
+                        "references": [],
+                    },
+                )
+            )
         length = 0
         try:
             self.renew()
@@ -303,9 +361,19 @@ class ConversationStream:
                 try:
                     if isinstance(unit, ApiError):
                         raise unit
-                    value = streaming.validate_unit(unit, len(self.citations))
+                    value = streaming.validate_unit(
+                        unit, len(self.citations), direct=self.mode == "direct"
+                    )
+                    if streaming.is_echo(self.question, value):
+                        if not self.parts and self.retry and time.monotonic() < timeout_at:
+                            self.source.close()
+                            retry, self.retry = self.retry, None
+                            with self.app.app_context():
+                                self.source = retry()
+                            continue
+                        raise streaming.policy_error()
                 except ApiError:
-                    if self.citations or self.parts or self.source is None:
+                    if self.mode == "direct" or self.citations or self.parts or self.source is None:
                         raise
                     self.source.close()
                     self.source = None

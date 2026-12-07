@@ -782,6 +782,29 @@ def create_conversation(session_id, skill_id, title):
         return _conversation(connection, actor, created.lastrowid)
 
 
+def rename_conversation(session_id, conversation_id, title, expected_title, event_id):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id)
+        previous = _conversation(connection, actor, conversation_id)
+        if previous["title"] != title:
+            if previous["title"] != expected_title:
+                raise _conflict("会话名称已改变，请刷新后重试")
+            connection.execute(
+                "UPDATE conversations SET title=?,updated_at=? "
+                "WHERE id=? AND class_id=? AND owner_id=? AND deleted_at IS NULL",
+                (title, utc_now(), conversation_id, actor["class_id"], actor["id"]),
+            )
+        record_operation(
+            event_id,
+            actor,
+            "conversations.rename",
+            f"conversation:{conversation_id}",
+            200,
+            commit=False,
+        )
+        return _conversation(connection, actor, conversation_id)
+
+
 def delete_conversation(session_id, conversation_id):
     with _write_transaction() as connection:
         actor = _lesson_actor(session_id)
@@ -874,7 +897,12 @@ def prepare_conversation(session_id, conversation_id, message_id, digest):
             (actor["class_id"], conversation_id),
         )
         history = [dict(row) for row in rows][::-1]
-        return {"prompt": read_prompt(actor["class_id"]), "skill": skill, "history": history}
+        return {
+            "prompt": read_prompt(actor["class_id"]),
+            "skill": skill,
+            "history": history,
+            "learning_context": conversation_advice(actor, conversation_id),
+        }
 
 
 def reserve_conversation(
@@ -1224,7 +1252,7 @@ def bind_grade_student(session_id, student_id, number, name):
 
 
 def import_grades(session_id, event_id, title, year, semester, rows):
-    from .grade_import import SUBJECTS, RowErrors
+    from .grade_import import RowErrors
 
     with _write_transaction() as connection:
         actor = _lesson_actor(session_id, teacher=True)
@@ -1245,44 +1273,51 @@ def import_grades(session_id, event_id, title, year, semester, rows):
                 errors.add(line, "姓名", "姓名与学号绑定不一致")
         if errors.count:
             raise errors
-        try:
-            exam = connection.execute(
-                "INSERT INTO grade_exams(class_id,title,year,semester,created_by,created_at) "
-                "VALUES(?,?,?,?,?,?)",
-                (class_id, title, year, semester, actor["id"], utc_now()),
-            )
-        except sqlite3.IntegrityError as error:
-            raise _conflict("该学期已导入同名考试") from error
-        connection.executemany(
-            "INSERT INTO grade_results(class_id,exam_id,student_id,subject,score,maximum) "
+        return _write_grade_exam(connection, actor, event_id, title, year, semester, rows, roster)
+
+
+def _write_grade_exam(connection, actor, event_id, title, year, semester, rows, roster, bound=0):
+    from .grade_import import SUBJECTS
+
+    class_id = actor["class_id"]
+    try:
+        exam = connection.execute(
+            "INSERT INTO grade_exams(class_id,title,year,semester,created_by,created_at) "
             "VALUES(?,?,?,?,?,?)",
+            (class_id, title, year, semester, actor["id"], utc_now()),
+        )
+    except sqlite3.IntegrityError as error:
+        raise _conflict("该学期已导入同名考试") from error
+    connection.executemany(
+        "INSERT INTO grade_results(class_id,exam_id,student_id,subject,score,maximum) "
+        "VALUES(?,?,?,?,?,?)",
+        (
             (
-                (
-                    class_id,
-                    exam.lastrowid,
-                    roster[number]["student_id"],
-                    subject,
-                    score,
-                    SUBJECTS[subject] * 100,
-                )
-                for _, number, _, subject, score in rows
-            ),
-        )
-        record_operation(
-            event_id,
-            actor,
-            f"grades.import rows={len(rows)}",
-            f"grade-exam:{exam.lastrowid}",
-            201,
-            commit=False,
-        )
-        return {
-            "id": exam.lastrowid,
-            "title": title,
-            "year": year,
-            "semester": semester,
-            "count": len(rows),
-        }
+                class_id,
+                exam.lastrowid,
+                roster[number]["student_id"],
+                subject,
+                score,
+                SUBJECTS[subject] * 100,
+            )
+            for _, number, _, subject, score in rows
+        ),
+    )
+    record_operation(
+        event_id,
+        actor,
+        f"grades.import rows={len(rows)}" + (f" bindings={bound}" if bound else ""),
+        f"grade-exam:{exam.lastrowid}",
+        201,
+        commit=False,
+    )
+    return {
+        "id": exam.lastrowid,
+        "title": title,
+        "year": year,
+        "semester": semester,
+        "count": len(rows),
+    }
 
 
 def grade_scope(actor, student_id):
@@ -1349,5 +1384,360 @@ def grade_analysis(class_id, student_id, year, semester, subject):
                 student_id,
                 student_id,
             ),
+        )
+    ]
+
+
+def preview_grade_roster(class_id, students):
+    from .grade_import import RowErrors
+
+    profiles = grade_students(class_id)
+    by_number = {p["student_number"]: p for p in profiles if p["student_number"] is not None}
+    available = [
+        {"id": p["id"], "username": p["username"]} for p in profiles if p["student_number"] is None
+    ]
+    result = {}
+    errors = RowErrors()
+    for number, row in students.items():
+        profile = by_number.get(number)
+        if profile and profile["name"] != row["name"]:
+            errors.add(row["line"], "姓名", "姓名与学号绑定不一致")
+        result[number] = {
+            **row,
+            "student_id": profile["id"] if profile else None,
+            "username": profile["username"] if profile else None,
+        }
+    if errors.count:
+        raise errors
+    return result, available
+
+
+def grade_roster_digest(roster):
+    snapshot = {number: (entry["student_id"], entry["name"]) for number, entry in roster.items()}
+    return hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+
+
+def confirm_grade_batch(session_id, event_id, claim, students, rows, bindings):
+    from .grade_import import RowErrors
+
+    choices_digest = hashlib.sha256(json.dumps(bindings, sort_keys=True).encode()).hexdigest()
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        class_id = actor["class_id"]
+        if actor["id"] != claim["actor"] or class_id != claim["class"]:
+            raise not_found()
+        receipt = connection.execute(
+            "SELECT receipt,choices_digest FROM grade_import_batches "
+            "WHERE batch_id=? AND class_id=? AND actor_id=?",
+            (claim["id"], class_id, actor["id"]),
+        ).fetchone()
+        if receipt:
+            if receipt["choices_digest"] != choices_digest:
+                raise _conflict("此预览已经确认，不能更改绑定")
+            return json.loads(receipt["receipt"]), False
+        try:
+            roster, available = preview_grade_roster(class_id, students)
+        except RowErrors as error:
+            raise _conflict("学号和姓名绑定已变化，请重新预览") from error
+        if grade_roster_digest(roster) != claim["roster"]:
+            raise _conflict("学号绑定已变化，请重新预览")
+        waiting = {number for number, entry in roster.items() if entry["student_id"] is None}
+        if set(bindings) != waiting or len(set(bindings.values())) != len(bindings):
+            raise ApiError(code=1101, message="请给每个待绑定学号选择不同的学生账号", status=400)
+        valid_ids = {profile["id"] for profile in available}
+        for user_id in bindings.values():
+            _grade_student(class_id, user_id)
+            if user_id not in valid_ids:
+                raise _conflict("选中的学生已绑定，请重新预览")
+        for number, user_id in bindings.items():
+            connection.execute(
+                "INSERT INTO student_grade_profiles(class_id,student_id,student_number,name) "
+                "VALUES(?,?,?,?)",
+                (class_id, user_id, number, roster[number]["name"]),
+            )
+            roster[number]["student_id"] = user_id
+        result = _write_grade_exam(
+            connection, actor, event_id, *claim["exam"], rows, roster, bound=len(bindings)
+        )
+        result.update(student_count=len(students), binding_count=len(bindings))
+        connection.execute(
+            "INSERT INTO grade_import_batches(batch_id,class_id,actor_id,exam_id,"
+            "choices_digest,receipt) VALUES(?,?,?,?,?,?)",
+            (claim["id"], class_id, actor["id"], result["id"], choices_digest, json.dumps(result)),
+        )
+        return result, True
+
+
+def learning_actor(session_id):
+    actor = _lesson_actor(session_id)
+    if actor["role"] != "student":
+        raise ApiError(code=1204, message="此功能仅供学生本人使用", status=403)
+    return actor
+
+
+def _owned_learning(connection, table, actor, resource_id):
+    row = connection.execute(
+        f"SELECT * FROM {table} WHERE id=? AND class_id=? AND owner_id=?",
+        (resource_id, actor["class_id"], actor["id"]),
+    ).fetchone()
+    if row is None:
+        raise not_found()
+    return dict(row)
+
+
+def read_note(session_id, note_id):
+    actor = learning_actor(session_id)
+    result = _owned_learning(get_db(), "error_notes", actor, note_id)
+    result["tags"] = json.loads(result["tags"])
+    return result
+
+
+def list_notes(session_id, subject, status, limit, offset):
+    actor = learning_actor(session_id)
+    rows = get_db().execute(
+        "SELECT * FROM error_notes WHERE class_id=? AND owner_id=? "
+        "AND (? IS NULL OR subject=?) AND (? IS NULL OR status=?) "
+        "ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?",
+        (actor["class_id"], actor["id"], subject, subject, status, status, limit, offset),
+    )
+    return [{**dict(row), "tags": json.loads(row["tags"])} for row in rows]
+
+
+def save_note(session_id, values, note_id=None, version=None):
+    with _write_transaction() as connection:
+        actor = learning_actor(session_id)
+        now = utc_now()
+        data = (
+            values["subject"],
+            values["question"],
+            values["own_answer"],
+            values["cause"],
+            json.dumps(values["tags"], ensure_ascii=False),
+            values["status"],
+        )
+        if note_id is None:
+            created = connection.execute(
+                "INSERT INTO error_notes(class_id,owner_id,subject,question,own_answer,cause,"
+                "tags,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (actor["class_id"], actor["id"], *data, now, now),
+            )
+            note_id = created.lastrowid
+        else:
+            prior = _owned_learning(connection, "error_notes", actor, note_id)
+            if prior["version"] != version:
+                raise _conflict("错题已修改，请重新载入")
+            connection.execute(
+                "UPDATE error_notes SET subject=?,question=?,own_answer=?,cause=?,tags=?,"
+                "status=?,version=version+1,updated_at=? WHERE id=? AND class_id=? AND owner_id=?",
+                (*data, now, note_id, actor["class_id"], actor["id"]),
+            )
+        return read_note(session_id, note_id)
+
+
+def delete_note(session_id, note_id, version):
+    with _write_transaction() as connection:
+        actor = learning_actor(session_id)
+        prior = _owned_learning(connection, "error_notes", actor, note_id)
+        if prior["version"] != version:
+            raise _conflict("错题已修改，请重新载入")
+        for row in connection.execute(
+            "SELECT id,snapshot FROM learning_generations WHERE class_id=? AND owner_id=? "
+            "AND kind='advice'",
+            (actor["class_id"], actor["id"]),
+        ).fetchall():
+            if any(note["id"] == note_id for note in json.loads(row["snapshot"])["notes"]):
+                connection.execute(
+                    "UPDATE learning_generations SET status='invalidated',snapshot=?,result=NULL "
+                    "WHERE id=?",
+                    ('{"courses":[],"priorities":[],"notes":[]}', row["id"]),
+                )
+        connection.execute(
+            "DELETE FROM error_notes WHERE id=? AND class_id=? AND owner_id=?",
+            (note_id, actor["class_id"], actor["id"]),
+        )
+
+
+def learning_snapshot(session_id, year, semester, subject):
+    from .learning_evidence import evidence
+
+    actor = learning_actor(session_id)
+    rows = grade_analysis(actor["class_id"], actor["id"], year, semester, subject)
+    notes = list_notes(session_id, subject, None, 100, 0)
+    return evidence(rows, notes)
+
+
+def read_generation(session_id, kind, resource_id):
+    actor = learning_actor(session_id)
+    result = _owned_learning(get_db(), "learning_generations", actor, resource_id)
+    if result["kind"] != kind:
+        raise not_found()
+    for key in ("snapshot", "result", "metadata"):
+        result[key] = json.loads(result[key]) if result[key] else None
+    if result["status"] == "generating" and result["lease_until"] < time.time():
+        result["status"] = "failed"
+    return result
+
+
+def reserve_generation(session_id, kind, request_id, request_hash, snapshot, metadata):
+    with _write_transaction() as connection:
+        actor = learning_actor(session_id)
+        if kind == "practice":
+            read_note(session_id, metadata["note_id"])
+        elif kind == "feedback":
+            prior = read_generation(session_id, "practice", metadata["practice_id"])
+            if prior["status"] != "completed":
+                raise _conflict("练习尚未生成成功")
+        old = connection.execute(
+            "SELECT id,request_hash FROM learning_generations "
+            "WHERE owner_id=? AND kind=? AND request_id=?",
+            (actor["id"], kind, request_id),
+        ).fetchone()
+        if old:
+            if old["request_hash"] != request_hash:
+                raise _conflict("请求编号已用于不同内容")
+            return read_generation(session_id, kind, old["id"]), False
+        if kind == "advice" and not snapshot["courses"]:
+            raise ApiError(code=1101, message="所选学期暂无成绩，请先导入成绩", status=400)
+        row = connection.execute(
+            "INSERT INTO learning_generations(class_id,owner_id,kind,request_id,request_hash,"
+            "status,lease_until,snapshot,metadata,model,prompt_version,note_id,practice_id,"
+            "created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                actor["class_id"],
+                actor["id"],
+                kind,
+                request_id,
+                request_hash,
+                "generating",
+                time.time() + 25,
+                json.dumps(snapshot, ensure_ascii=False),
+                json.dumps(metadata),
+                current_app.config["GLM_MODEL"],
+                "learning-v1",
+                metadata.get("note_id"),
+                metadata.get("practice_id"),
+                utc_now(),
+            ),
+        )
+        return read_generation(session_id, kind, row.lastrowid), True
+
+
+def finish_generation(session_id, kind, resource_id, content, event_id, usage, duration):
+    with _write_transaction() as connection:
+        actor = learning_actor(session_id)
+        old = _owned_learning(connection, "learning_generations", actor, resource_id)
+        if (
+            old["kind"] != kind
+            or old["status"] != "generating"
+            or old["lease_until"] <= time.time()
+        ):
+            raise _conflict("生成已失效，请重新发起")
+        state = "completed" if content is not None else "failed"
+        if kind == "practice":
+            note = read_note(session_id, old["note_id"])
+            if note["version"] != json.loads(old["snapshot"])["version"]:
+                state, content = "failed", None
+        connection.execute(
+            "UPDATE learning_generations SET status=?,result=? "
+            "WHERE id=? AND class_id=? AND owner_id=?",
+            (
+                state,
+                json.dumps(content, ensure_ascii=False) if content is not None else None,
+                resource_id,
+                actor["class_id"],
+                actor["id"],
+            ),
+        )
+        record_operation(
+            event_id,
+            actor,
+            f"learning.{kind}",
+            f"{kind}:{resource_id}",
+            200 if state == "completed" else 503,
+            duration,
+            usage,
+            commit=False,
+        )
+        return state
+
+
+def link_advice_conversation(session_id, advice_id):
+    with _write_transaction() as connection:
+        actor = learning_actor(session_id)
+        advice = read_generation(session_id, "advice", advice_id)
+        if advice["status"] != "completed":
+            raise _conflict("建议不可用，请重新生成")
+        if advice["conversation_id"] is not None:
+            row = connection.execute(
+                "SELECT id FROM conversations WHERE id=? AND class_id=? AND owner_id=? "
+                "AND deleted_at IS NULL",
+                (advice["conversation_id"], actor["class_id"], actor["id"]),
+            ).fetchone()
+            if row:
+                return row["id"]
+        skill = connection.execute(
+            "SELECT id FROM guidance_skills WHERE class_id=? AND enabled=1 ORDER BY id LIMIT 1",
+            (actor["class_id"],),
+        ).fetchone()
+        if skill is None:
+            raise _conflict("暂无启用的会话技能")
+        now = utc_now()
+        created = connection.execute(
+            "INSERT INTO conversations(class_id,owner_id,skill_id,title,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?)",
+            (actor["class_id"], actor["id"], skill["id"], "学习建议讨论", now, now),
+        )
+        connection.execute(
+            "UPDATE learning_generations SET conversation_id=? WHERE id=?",
+            (created.lastrowid, advice_id),
+        )
+        return created.lastrowid
+
+
+def conversation_advice(actor, conversation_id):
+    row = (
+        get_db()
+        .execute(
+            "SELECT snapshot,result,metadata FROM learning_generations "
+            "WHERE conversation_id=? AND class_id=? AND owner_id=? "
+            "AND kind='advice' AND status='completed'",
+            (conversation_id, actor["class_id"], actor["id"]),
+        )
+        .fetchone()
+    )
+    if row is None:
+        return None
+    return {
+        "scope": json.loads(row["metadata"]),
+        "evidence": json.loads(row["snapshot"]),
+        "plan": json.loads(row["result"]),
+    }
+
+
+def list_practices(session_id, note_id):
+    actor = learning_actor(session_id)
+    ids = (
+        get_db()
+        .execute(
+            "SELECT id FROM learning_generations WHERE class_id=? AND owner_id=? "
+            "AND kind='practice' "
+            "AND note_id=? ORDER BY id DESC LIMIT 20",
+            (actor["class_id"], actor["id"], note_id),
+        )
+        .fetchall()
+    )
+    return [read_generation(session_id, "practice", row["id"]) for row in ids]
+
+
+def list_advice(session_id):
+    actor = learning_actor(session_id)
+    return [
+        dict(row)
+        for row in get_db().execute(
+            "SELECT id,CASE WHEN status='generating' AND lease_until<unixepoch() "
+            "THEN 'failed' ELSE status END AS status,metadata,created_at "
+            "FROM learning_generations "
+            "WHERE class_id=? AND owner_id=? AND kind='advice' ORDER BY id DESC LIMIT 20",
+            (actor["class_id"], actor["id"]),
         )
     ]

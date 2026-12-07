@@ -80,7 +80,7 @@
     event.preventDefault();
     const form = event.currentTarget;
     const body = Object.fromEntries(new FormData(form));
-    const button = form.querySelector("button");
+    const button = form.querySelector('button[type="submit"]');
     const session = generation;
     button.disabled = true;
     try {
