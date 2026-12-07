@@ -40,8 +40,9 @@ def check(name, ok, detail):
 teacher, rt = login("teacher-a", env("SEED_TEACHER_PASSWORD"))
 check("登录教师200", rt.status_code == 200, {"role": rt.json()["data"]["user"]["role"]})
 
+lecture = f"# 数据库\n{KEYWORD}分为读未提交、读已提交、可重复读、串行化。\n"
 r = teacher.post(f"{BASE}/api/v1/materials",
-                 files={"file": ("db.md", f"# 数据库\n{KEYWORD}分为读未提交、读已提交、可重复读、串行化。\n".encode(), "text/markdown")},
+                 files={"file": ("db.md", lecture.encode(), "text/markdown")},
                  data={"title": "review07 讲义"},
                  headers={"X-CSRF-Token": csrf(teacher)}, timeout=15)
 check("教师上传201", r.status_code == 201, {"status": r.status_code})
