@@ -32,8 +32,10 @@
         <nav class="page-nav" aria-label="工作区">
           <a href="/?page=assistant" data-page-link="assistant">解题助手</a>
           <a href="/?page=library" data-page-link="library">班级资料</a>
+          <a href="/?page=grades" data-page-link="grades">成绩</a>
         </nav>
 
+        {% include "grades.html" %}
         <div data-page="assistant" hidden>
         <div class="page-heading"><h1>解题助手</h1><p>从本班讲义找线索，一步一步解题。</p></div>
         <details class="card hidden" id="guidance-settings">
@@ -85,6 +87,7 @@
                 <button>新建会话</button>
               </form>
               <label>我的会话<select id="conversation-list"></select></label>
+              <button id="conversation-delete" class="ghost" type="button" disabled>删除会话</button>
               <button type="button" id="conversation-older" class="ghost hidden">加载更多会话</button>
             </aside>
             <div>
@@ -143,5 +146,6 @@
     <script src="{{ url_for('static', filename='mcp-settings.js') }}"></script>
     <script src="{{ url_for('static', filename='guided-chat.js') }}"></script>
     <script src="{{ url_for('static', filename='workspace-nav.js') }}"></script>
-  </body>
+  <script src="{{ url_for('static', filename='grades.js') }}"></script>
+</body>
 </html>

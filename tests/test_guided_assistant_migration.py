@@ -42,8 +42,8 @@ def test_existing_database_upgrade_and_isolated_rollback(app, tmp_path, monkeypa
             for table in tables:
                 connection.execute(f"DROP TABLE {table}")
             connection.execute(
-                "DELETE FROM schema_migrations WHERE version IN (?, ?)",
-                ("004_guided_conversations.sql", "005_mcp.sql"),
+                "DELETE FROM schema_migrations WHERE version IN (?, ?, ?)",
+                ("004_guided_conversations.sql", "005_mcp.sql", "006_conversation_deletion.sql"),
             )
             assert db.list_materials("class-a")[0]["title"] == "旧教材"
 

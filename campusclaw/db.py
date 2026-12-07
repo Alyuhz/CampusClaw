@@ -759,7 +759,7 @@ def save_skill(session_id: str, config: dict, skill_id=None, expected_version=No
 def _conversation(connection, actor, conversation_id):
     row = connection.execute(
         "SELECT id,skill_id,title,created_at,updated_at FROM conversations "
-        "WHERE class_id=? AND owner_id=? AND id=?",
+        "WHERE class_id=? AND owner_id=? AND id=? AND deleted_at IS NULL",
         (actor["class_id"], actor["id"], conversation_id),
     ).fetchone()
     if row is None:
@@ -782,11 +782,33 @@ def create_conversation(session_id, skill_id, title):
         return _conversation(connection, actor, created.lastrowid)
 
 
+def delete_conversation(session_id, conversation_id):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id)
+        _conversation(connection, actor, conversation_id)
+        _recover_expired(connection, conversation_id)
+        active = connection.execute(
+            "SELECT 1 FROM conversation_runs WHERE conversation_id=? AND status='streaming'",
+            (conversation_id,),
+        ).fetchone()
+        if active:
+            raise _conflict("请先停止生成，再删除会话")
+        connection.execute(
+            "DELETE FROM conversation_messages WHERE conversation_id=?", (conversation_id,)
+        )
+        connection.execute(
+            "UPDATE conversations SET deleted_at=?, title='' "
+            "WHERE id=? AND class_id=? AND owner_id=?",
+            (utc_now(), conversation_id, actor["class_id"], actor["id"]),
+        )
+
+
 def list_conversations(session_id, limit, offset):
     actor = _lesson_actor(session_id)
     rows = get_db().execute(
         "SELECT id,skill_id,title,created_at,updated_at FROM conversations "
-        "WHERE class_id=? AND owner_id=? ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?",
+        "WHERE class_id=? AND owner_id=? AND deleted_at IS NULL "
+        "ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?",
         (actor["class_id"], actor["id"], limit, offset),
     )
     return [dict(row) for row in rows]
@@ -1158,3 +1180,174 @@ def record_mcp_attempt(run, session_id, server, reference, status, round_no, att
             (json.dumps(events), run["id"]),
         )
         return status
+
+
+def _grade_student(class_id, student_id):
+    row = (
+        get_db()
+        .execute(
+            "SELECT id,username FROM users WHERE id=? AND class_id=? AND role='student'",
+            (student_id, class_id),
+        )
+        .fetchone()
+    )
+    if row is None:
+        raise not_found()
+    return row
+
+
+def grade_students(class_id):
+    return [
+        dict(row)
+        for row in get_db().execute(
+            "SELECT u.id,u.username,p.student_number,p.name FROM users u "
+            "LEFT JOIN student_grade_profiles p ON p.class_id=u.class_id AND p.student_id=u.id "
+            "WHERE u.class_id=? AND u.role='student' ORDER BY u.username,u.id",
+            (class_id,),
+        )
+    ]
+
+
+def bind_grade_student(session_id, student_id, number, name):
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        student = _grade_student(actor["class_id"], student_id)
+        try:
+            connection.execute(
+                "INSERT INTO student_grade_profiles(class_id,student_id,student_number,name) "
+                "VALUES(?,?,?,?)",
+                (actor["class_id"], student_id, number, name),
+            )
+        except sqlite3.IntegrityError as error:
+            raise _conflict("该学生账号或学号已绑定") from error
+        return {**dict(student), "student_number": number, "name": name}
+
+
+def import_grades(session_id, event_id, title, year, semester, rows):
+    from .grade_import import SUBJECTS, RowErrors
+
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        class_id = actor["class_id"]
+        roster = {
+            row["student_number"]: row
+            for row in connection.execute(
+                "SELECT student_number,student_id,name FROM student_grade_profiles "
+                "WHERE class_id=?",
+                (class_id,),
+            )
+        }
+        errors = RowErrors()
+        for line, number, name, _, _ in rows:
+            if number not in roster:
+                errors.add(line, "学号", "学号未绑定到本班学生")
+            elif roster[number]["name"] != name:
+                errors.add(line, "姓名", "姓名与学号绑定不一致")
+        if errors.count:
+            raise errors
+        try:
+            exam = connection.execute(
+                "INSERT INTO grade_exams(class_id,title,year,semester,created_by,created_at) "
+                "VALUES(?,?,?,?,?,?)",
+                (class_id, title, year, semester, actor["id"], utc_now()),
+            )
+        except sqlite3.IntegrityError as error:
+            raise _conflict("该学期已导入同名考试") from error
+        connection.executemany(
+            "INSERT INTO grade_results(class_id,exam_id,student_id,subject,score,maximum) "
+            "VALUES(?,?,?,?,?,?)",
+            (
+                (
+                    class_id,
+                    exam.lastrowid,
+                    roster[number]["student_id"],
+                    subject,
+                    score,
+                    SUBJECTS[subject] * 100,
+                )
+                for _, number, _, subject, score in rows
+            ),
+        )
+        record_operation(
+            event_id,
+            actor,
+            f"grades.import rows={len(rows)}",
+            f"grade-exam:{exam.lastrowid}",
+            201,
+            commit=False,
+        )
+        return {
+            "id": exam.lastrowid,
+            "title": title,
+            "year": year,
+            "semester": semester,
+            "count": len(rows),
+        }
+
+
+def grade_scope(actor, student_id):
+    if actor["role"] != "teacher":
+        if student_id is not None:
+            raise ApiError(code=1204, status=403, message="无权执行此操作")
+        return actor["id"]
+    if student_id is not None:
+        _grade_student(actor["class_id"], student_id)
+    return student_id
+
+
+def grade_terms(class_id, student_id):
+    return [
+        dict(row)
+        for row in get_db().execute(
+            "SELECT DISTINCT e.year,e.semester FROM grade_exams e "
+            "JOIN grade_results r ON r.exam_id=e.id AND r.class_id=e.class_id "
+            "WHERE e.class_id=? AND (? IS NULL OR r.student_id=?) "
+            "ORDER BY e.year DESC,e.semester DESC",
+            (class_id, student_id, student_id),
+        )
+    ]
+
+
+def grade_history(class_id, student_id, year, semester, subject, limit, offset):
+    return [
+        dict(row)
+        for row in get_db().execute(
+            "SELECT e.id AS exam_id,e.title,e.year,e.semester,e.created_at,r.subject,"
+            "r.score/100.0 AS score,r.maximum/100.0 AS maximum,p.student_number,p.name "
+            "FROM grade_results r JOIN grade_exams e ON r.exam_id=e.id AND r.class_id=e.class_id "
+            "JOIN student_grade_profiles p ON p.class_id=r.class_id AND p.student_id=r.student_id "
+            "WHERE r.class_id=? AND r.student_id=? "
+            "AND (? IS NULL OR (e.year=? AND e.semester=?)) AND (? IS NULL OR r.subject=?) "
+            "ORDER BY e.year DESC,e.semester DESC,e.id DESC,r.subject LIMIT ? OFFSET ?",
+            (class_id, student_id, year, year, semester, subject, subject, limit, offset),
+        )
+    ]
+
+
+def grade_analysis(class_id, student_id, year, semester, subject):
+    return [
+        dict(row)
+        for row in get_db().execute(
+            "SELECT e.id AS exam_id,e.title,e.year,e.semester,e.created_at,r.subject,"
+            "ROUND(AVG(r.score)/100.0,2) AS score,r.maximum/100.0 AS maximum,"
+            "ROUND(AVG(r.score*100.0/r.maximum),2) AS percent,COUNT(r.score) AS count "
+            "FROM grade_exams e LEFT JOIN grade_results r "
+            "ON r.exam_id=e.id AND r.class_id=e.class_id "
+            "AND (? IS NULL OR r.student_id=?) AND (? IS NULL OR r.subject=?) "
+            "WHERE e.class_id=? AND e.year=? AND e.semester=? "
+            "AND (? IS NULL OR EXISTS (SELECT 1 FROM grade_results owned "
+            "WHERE owned.class_id=e.class_id AND owned.exam_id=e.id AND owned.student_id=?)) "
+            "GROUP BY e.id,r.subject,r.maximum ORDER BY e.created_at,e.id,r.subject",
+            (
+                student_id,
+                student_id,
+                subject,
+                subject,
+                class_id,
+                year,
+                semester,
+                student_id,
+                student_id,
+            ),
+        )
+    ]

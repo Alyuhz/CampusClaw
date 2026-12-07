@@ -1,0 +1,140 @@
+import csv
+import re
+from decimal import Decimal
+from io import BytesIO, StringIO
+from zipfile import BadZipFile, ZipFile
+
+from defusedxml.common import DefusedXmlException
+from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
+
+from .http import ApiError
+
+SUBJECTS = dict(
+    zip(
+        ("语文", "数学", "英语", "物理", "化学", "生物", "历史", "政治", "地理"),
+        (150, 150, 150, 100, 100, 100, 100, 100, 100),
+        strict=True,
+    )
+)
+ALIASES = dict(zip("语数英理化生史政地", SUBJECTS, strict=True))
+HEADER = ("学号", "姓名", "科目", "成绩")
+MAX_BYTES = 5 * 1024 * 1024
+MAX_ROWS = 5000
+STUDENT_NUMBER = re.compile(r"[A-Za-z0-9_-]{1,32}")
+SCORE = re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,2})?")
+
+
+class RowErrors(Exception):
+    def __init__(self):
+        self.items = []
+        self.count = 0
+
+    def add(self, line, field, message):
+        self.count += 1
+        if len(self.items) < 50:
+            self.items.append({"line": line, "field": field, "message": message})
+
+
+def invalid_file(message, status=400):
+    return ApiError(code=1101, message=message, status=status)
+
+
+def workbook_rows(raw):
+    with ZipFile(BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        if len(entries) > 256 or sum(entry.file_size for entry in entries) > 32 * 1024 * 1024:
+            raise invalid_file("工作簿解压大小超限")
+        if any("vbaproject" in entry.filename.casefold() for entry in entries):
+            raise invalid_file("工作簿不能包含宏")
+    book = load_workbook(BytesIO(raw), read_only=True, keep_links=False)
+    try:
+        sheet = next((item for item in book.worksheets if item.sheet_state == "visible"), None)
+        if sheet is None:
+            raise invalid_file("工作簿没有可见工作表")
+        sheet.reset_dimensions()
+        for cells in sheet.iter_rows(min_col=1, max_col=5):
+            if any(cell.data_type == "f" for cell in cells):
+                yield None
+            else:
+                values = [cell.value for cell in cells]
+                yield values[:-1] if values[-1] is None else values
+    finally:
+        book.close()
+
+
+def read_rows(upload):
+    suffix = upload.filename.lower().rsplit(".", 1)[-1]
+    if suffix not in {"csv", "xlsx"}:
+        raise invalid_file("仅支持 CSV 和 XLSX 文件", 415)
+    raw = upload.stream.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise invalid_file("文件不能超过 5 MiB", 413)
+    rows = []
+    errors = RowErrors()
+    seen = set()
+    try:
+        if suffix == "csv":
+            content = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+
+            def csv_rows():
+                while True:
+                    line = content.line_num + 1
+                    try:
+                        yield line, next(content)
+                    except StopIteration:
+                        return
+
+            source = csv_rows()
+        else:
+            source = enumerate(workbook_rows(raw), 1)
+        _, header = next(source, (1, ()))
+        if not header or tuple(str(value or "").strip() for value in header) != HEADER:
+            raise invalid_file("第一行必须为学号、姓名、科目、成绩")
+        for index, (line, values) in enumerate(source, 1):
+            if index > MAX_ROWS:
+                raise invalid_file("成绩不能超过 5000 行")
+            if values is None:
+                errors.add(line, "单元格", "不能包含公式")
+                continue
+            if not any(value is not None and str(value).strip() for value in values):
+                continue
+            if len(values) != 4:
+                errors.add(line, "列", "每行必须有四列")
+                continue
+            number, name, subject, score = (str(v).strip() if v is not None else "" for v in values)
+            subject = ALIASES.get(subject, subject)
+            before = errors.count
+            if not isinstance(values[0], str) or not STUDENT_NUMBER.fullmatch(number):
+                errors.add(line, "学号", "请输入文本学号，保留前导零")
+            if not name or len(name) > 64:
+                errors.add(line, "姓名", "姓名长度须为 1 至 64 字符")
+            if subject not in SUBJECTS:
+                errors.add(line, "科目", "不支持该科目")
+            if not SCORE.fullmatch(score) or (
+                subject in SUBJECTS and Decimal(score) > SUBJECTS[subject]
+            ):
+                errors.add(line, "成绩", "请输入满分以内的非负数字，最多两位小数")
+            if (number, subject) in seen:
+                errors.add(line, "科目", "该学生的同一科出现多次")
+            if before == errors.count:
+                seen.add((number, subject))
+                rows.append((line, number, name, subject, int(Decimal(score) * 100)))
+    except (
+        BadZipFile,
+        DefusedXmlException,
+        InvalidFileException,
+        UnicodeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        OSError,
+        csv.Error,
+    ) as error:
+        raise invalid_file("文件损坏或编码不受支持") from error
+    if not rows and not errors.count:
+        raise invalid_file("文件没有成绩记录")
+    if errors.count:
+        raise errors
+    return rows

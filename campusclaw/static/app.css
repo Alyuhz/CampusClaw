@@ -100,3 +100,17 @@ select {
 #guidance-settings .editor-card { margin-bottom: 0; }
 
 .editor-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+.grades-forms, .grades-filters { display: flex; flex-wrap: wrap; gap: 1rem; }
+.grades-forms > form { flex: 1 1 16rem; display: grid; gap: .6rem; align-content: start; }
+.grades-filters > label { flex: 1 1 9rem; }
+#grades-chart, .grades-scroll { overflow-x: auto; }
+#grades-chart svg { display: block; min-width: 580px; width: 100%; }
+#grades-chart .grade-point { cursor: pointer; transition: r 160ms ease, stroke-width 160ms ease; }
+#grades-chart .grade-point:is(:hover, :focus) { r: 8; stroke-width: 3; outline: none; }
+#grades-legend { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+#grades-legend span::before { content: "●"; color: var(--series-color); margin-right: .3rem; }
+#grades-tooltip { min-height: 1.5em; }
+#grades-table { width: 100%; border-collapse: collapse; }
+#grades-table :is(th, td) { text-align: left; padding: .55rem; border-bottom: 1px solid #ddd; }
+@media (prefers-reduced-motion: reduce) { #grades-chart .grade-point { transition: none; } }

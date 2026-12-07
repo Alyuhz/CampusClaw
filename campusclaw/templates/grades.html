@@ -1,0 +1,51 @@
+<section data-page="grades" hidden>
+  <div class="page-heading"><h1>成绩</h1></div>
+  <div id="grades-teacher" hidden>
+    <details class="card" id="grades-import-panel">
+      <summary>导入成绩</summary>
+      <div class="grades-forms">
+        <form id="grades-bind">
+          <h2>绑定学生学号</h2>
+          <label>学生账号 <select name="student_id" required></select></label>
+          <label>学号 <input name="student_number" maxlength="32" required></label>
+          <label>姓名 <input name="name" maxlength="64" required></label>
+          <button>保存绑定</button>
+        </form>
+        <form id="grades-import">
+          <h2>上传成绩表</h2>
+          <label>考试名称 <input name="title" maxlength="80" required></label>
+          <label>年份 <input name="year" type="number" min="1900" max="9999" required></label>
+          <label>学期 <select name="semester"><option value="1">第一学期</option><option value="2">第二学期</option></select></label>
+          <label>成绩文件 <input name="file" type="file" accept=".csv,.xlsx" required></label>
+          <small>CSV 或 XLSX。Excel 读取首个可见工作表，学号列请使用文本格式。</small>
+          <div><button>导入成绩</button> <button type="button" class="ghost" id="grades-template">下载 CSV 模板</button></div>
+        </form>
+      </div>
+      <p id="grades-import-status" role="status"></p>
+      <ol id="grades-import-errors"></ol>
+    </details>
+  </div>
+  <section class="card">
+    <h2>成绩查看</h2>
+    <div class="grades-filters">
+      <label id="grades-scope-label" hidden>查看范围 <select id="grades-scope"></select></label>
+      <label>学期 <select id="grades-term"></select></label>
+      <label>科目 <select id="grades-subject"></select></label>
+      <label>内容 <select id="grades-view"><option value="analysis">考情分析</option><option value="history">成绩记录</option></select></label>
+    </div>
+    <p id="grades-status" role="status"></p>
+    <div id="grades-chart-box">
+      <p id="grades-chart-caption"></p>
+      <div id="grades-legend"></div>
+      <div id="grades-chart"></div>
+      <p id="grades-tooltip" role="status"></p>
+    </div>
+    <div class="grades-scroll">
+      <table id="grades-table">
+        <thead><tr><th>学期</th><th>考试</th><th>科目</th><th>成绩</th><th id="grade-last-column">得分率</th></tr></thead>
+        <tbody id="grades-rows"></tbody>
+      </table>
+    </div>
+    <button id="grades-more" type="button" class="ghost" hidden>加载更多记录</button>
+  </section>
+</section>
