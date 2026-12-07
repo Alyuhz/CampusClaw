@@ -1,0 +1,15 @@
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m scripts.bench --duration 2 --warmup 1 --repeats 1 --concurrency 1,4 --output reports/ci-performance-fix/bench
+{"variant": "before", "endpoint": "search", "repeat": 0, "concurrency": 1, "samples": 111, "throughput": 55.5, "p95_ms": 20.19479195587337, "error_rate": 0.0}
+{"variant": "before", "endpoint": "search", "repeat": 0, "concurrency": 4, "samples": 106, "throughput": 53.0, "p95_ms": 97.58649999275804, "error_rate": 0.0}
+{"variant": "before", "endpoint": "query", "repeat": 0, "concurrency": 1, "samples": 1441, "throughput": 720.5, "p95_ms": 1.7020839732140303, "error_rate": 0.0}
+{"variant": "before", "endpoint": "query", "repeat": 0, "concurrency": 4, "samples": 2009, "throughput": 1004.5, "p95_ms": 9.238792001269758, "error_rate": 0.0}
+{"variant": "before", "endpoint": "submit", "repeat": 0, "concurrency": 1, "samples": 538, "throughput": 269.0, "p95_ms": 5.548582994379103, "error_rate": 0.0}
+{"variant": "before", "endpoint": "submit", "repeat": 0, "concurrency": 4, "samples": 1003, "throughput": 501.5, "p95_ms": 16.50199998402968, "error_rate": 0.0}
+{"variant": "after", "endpoint": "search", "repeat": 0, "concurrency": 1, "samples": 1330, "throughput": 665.0, "p95_ms": 1.8630839767865837, "error_rate": 0.0}
+{"variant": "after", "endpoint": "search", "repeat": 0, "concurrency": 4, "samples": 2495, "throughput": 1247.5, "p95_ms": 6.146708037704229, "error_rate": 0.0}
+{"variant": "after", "endpoint": "query", "repeat": 0, "concurrency": 1, "samples": 1566, "throughput": 783.0, "p95_ms": 1.5241250512190163, "error_rate": 0.0}
+{"variant": "after", "endpoint": "query", "repeat": 0, "concurrency": 4, "samples": 2900, "throughput": 1450.0, "p95_ms": 5.312125023920089, "error_rate": 0.0}
+{"variant": "after", "endpoint": "submit", "repeat": 0, "concurrency": 1, "samples": 641, "throughput": 320.5, "p95_ms": 3.3716249745339155, "error_rate": 0.0}
+{"variant": "after", "endpoint": "submit", "repeat": 0, "concurrency": 4, "samples": 1173, "throughput": 586.5, "p95_ms": 15.105040976777673, "error_rate": 0.0}
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python scripts/check_performance.py reports/ci-performance-fix/bench/results.json
+performance-gate: PASS

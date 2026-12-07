@@ -46,3 +46,8 @@
 复跑命令：`make check-security`（审计读锁文件）；升级后
 `.venv/bin/python -m pip_audit -r requirements-dev.lock --no-deps --disable-pip`
 输出 No known vulnerabilities found。
+## 2026-12-07 新门禁的补充红绿证据
+
+复跑：`python -m scripts.verify_quality_red_green`。只复制质量测试文件到临时目录，将合格夹具P95从500改501；同一测试命令红（退出1），恢复原文件绿（退出0）。[修改diff](quality/gate/mutation.diff)、[红输出](quality/gate/red.txt)、[绿输出](quality/gate/green.txt)、[机器记录](quality/gate/result.json)。这证明新增性能阈值的边界可阻断；不冒充真实生产性能故障或本次完整make check红绿，完整make check坏断言红绿仍为上文历史记录。
+
+本次没有创建提交；被测基准提交及未提交工作区摘要见quality/gate/result.json与quality/verification.json。修复提交编号待成员审核后实际提交时补填，不能用基准HEAD冒充修复提交。当前完整make check已执行通过，见[当前输出](quality/check.txt)。

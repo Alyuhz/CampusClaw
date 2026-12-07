@@ -1,3 +1,18 @@
+# 当前验收命令登记（2026-12-07）
+
+以下为本次实际运行，旧记录保留在后面的历史节。测试Python3.12；可在本地标准.venv下省略PYTHON参数，使用外部虚拟环境时显式覆盖。完整命令、起止时间、退出码和源码摘要见[verification.json](quality/verification.json)。
+
+| 命令 | 实际结束时间（北京时间） | 退出码 | 输出 |
+|---|---|---:|---|
+| `make check` | 2026-12-07T21:17:17.659951+08:00 | 0 | [check.txt](quality/check.txt) |
+| `make check-security` | 2026-12-07T21:15:02.942633+08:00 | 0 | [check-security.txt](quality/check-security.txt) |
+| `make check-performance` | 2026-12-07T21:15:28.928908+08:00 | 0 | [check-performance.txt](quality/check-performance.txt) |
+| `make check-risk` | 2026-12-07T21:15:08.042854+08:00 | 0 | [check-risk.txt](quality/check-risk.txt) |
+
+覆盖率JSON/XML、三查JUnit、SQL计划、压测样本均在quality/。阈值见[七类清单](quality/checklist.md)。真实模型、同伴独立评审、真实用户反馈及远端CI不由这些隔离测试代替。
+
+## 历史记录（原时间与原结论）
+
 # 可重复命令盘点
 
 最后更新：2026-11-13。以下时间来自真实运行记录；脚本无内部时间戳时明确使用证据文件生成时间，不伪造命令起止。全部为本地结果。
@@ -32,9 +47,9 @@
 
 | 原课堂技能 | 当前落点 | 状态 |
 |---|---|---|
-| 解题引导不给最终答案 | 无解题技能 | 功能不存在，不能计绿 |
+| 解题引导不给最终答案 | 历史当时无；当前见tests/test_guidance_evals.py | 当前已实现，按当前check日志核对，不改写历史结果 |
 | 教师改分优先 | 无批改/改分 | 功能不存在，不能计绿 |
-| 错题讲解不贴标准答案 | 无错题技能 | 功能不存在，不能计绿 |
+| 错题讲解不贴标准答案 | 历史当时无；当前见apitest/cases/test_learning.py | 当前有错题提示/练习，但不冒充原课堂自动批改技能 |
 | 知识库跨班为空 | test_sec02_both_search_paths、原检索隔离用例 | 基线已通过 |
 
 方案1保留SQLite与同步上传/检索/问答，不引入空置MySQL/Qdrant或伪造队列指标。

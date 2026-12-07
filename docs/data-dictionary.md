@@ -162,3 +162,7 @@ HTTP操作日志终结、指标聚合、去重收据与lease删除在同一数�
 会话名称更新复用 `conversations.title` 和 `updated_at`，不新增字段。
 `PATCH /api/v1/conversations/{id}` 接收 `title` 与 `expected_title`，本人归属及原名比较在事务内完成；
 目标名称已相同时不重复更新 `updated_at`。写入与成功审计同事务，审计不存标题正文。
+
+账号导入通过users.username精确匹配本班学生，成绩仍以不可伪造的student_id归属。
+缺少student_grade_profiles的已有学生由事务内创建内部档案，内部编号仅供旧外键兼容，不需要用户提供学号；已有档案不变。
+账号导入复用grade_import_batches，batch_id以accounts-加请求UUID组成，choices_digest覆盖考试信息和文件字节。

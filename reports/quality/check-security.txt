@@ -1,0 +1,6 @@
+secret-scan: ok
+dependency-audit: ok; unhandled=0, exceptions=0
+..........................................................               [100%]
+58 passed in 16.07s
+....................................                                     [100%]
+36 passed in 8.24s

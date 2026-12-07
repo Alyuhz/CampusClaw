@@ -56,3 +56,12 @@ Flask、SQLite/SQLite FTS5 与 HTML/CSS/JavaScript。
 每条自动化适用场景需对应可收集用例，实际运行结果在 `reports/traceability.md` 可追溯；外部/人工项独立记录。
 观测和缓存不能放宽逐次鉴权、跨班隔离、审计原子性或既有门禁；指标不得带身份/班级/正文标签。
 验证：`make check`、`make check-security`、就绪故障/双worker缓存与指标回归，以及同参数压测的真实结果。
+
+## 可执行的七类核查（2026-12-07）
+
+逐类问题、手段和判据见 `.cursor/rules/review.mdc` 与 `reports/quality/checklist.md`。
+公共函数门禁对五个指定模块逐文件行覆盖率要求至少80%，不得以全局平均掩盖单文件不足。
+固定HTTP性能门禁要求每项P95≤500ms、吞吐≥10/s、错误率0、样本至少20；缺项即失败。
+本地和CI分别执行同一条 `make check`、`make check-security`、`make check-performance`，构建排在其后。
+`make check-risk` 独立输出并发、事务、权限JUnit及热点SQL计划。所有测试使用临时数据库、模型替身；不得以演示数据测故障。
+本次规则/Makefile/scripts/CI变更原因是补上原缺失的阈值，影响是低覆盖或超阈值阻断构建，验证见`reports/quality/`；仍需组员人工复核，不把AI自审当作独立人工批准。

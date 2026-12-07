@@ -1,0 +1,23 @@
+{
+  "conversation_list": [
+    "SEARCH s USING INDEX sqlite_autoindex_auth_sessions_1 (jti=?)",
+    "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+    "SEARCH conversations USING INDEX conversations_owner (class_id=? AND owner_id=?)"
+  ],
+  "grade_history": [
+    "SEARCH p USING INDEX sqlite_autoindex_student_grade_profiles_1 (class_id=? AND student_id=?)",
+    "SEARCH r USING INDEX grades_by_student (class_id=? AND student_id=?)",
+    "SEARCH e USING INTEGER PRIMARY KEY (rowid=?)",
+    "USE TEMP B-TREE FOR ORDER BY"
+  ],
+  "search_fts": [
+    "SCAN chunks_fts VIRTUAL TABLE INDEX 0:M1",
+    "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+    "SEARCH m USING INTEGER PRIMARY KEY (rowid=?)",
+    "USE TEMP B-TREE FOR ORDER BY"
+  ],
+  "search_like": [
+    "SEARCH c USING INDEX idx_chunks_class (class_id=?)",
+    "SEARCH m USING INTEGER PRIMARY KEY (rowid=?)"
+  ]
+}

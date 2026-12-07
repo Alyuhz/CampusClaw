@@ -16,3 +16,5 @@ alwaysApply: false
 检查：`make test`；故意破坏班级过滤或引用生成逻辑时，对应测试必须失败。
 
 新接口脚本按实际URL和HTTP方法组织在apitest/cases/api/v1，运行python apitest/run_all.py；HTML留本地。保留旧注入和双门禁，独立核对库与流的终态。
+
+公共模块覆盖率与性能阈值按review.mdc执行。`make test`先收集coverage，再逐文件检查；`make check-performance`真实HTTP、临时数据库、固定参数。缺失测量不能通过。新增门禁测试见tests/test_quality_gates.py，需验证阈值边界、缺项与坏测量会失败。

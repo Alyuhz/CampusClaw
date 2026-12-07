@@ -16,11 +16,11 @@
           <label>考试名称 <input name="title" maxlength="80" required></label>
           <label>年份 <input name="year" type="number" min="1900" max="9999" required></label>
           <label>学期 <select name="semester"><option value="1">第一学期</option><option value="2">第二学期</option></select></label>
-          <label>表格格式 <select id="grades-format"><option value="wide">整班宽表 · 一人一行</option><option value="long">逐科长表 · 一科一行</option></select></label>
+          <label>表格格式 <select id="grades-format"><option value="account">账号成绩表 · 直接整批导入</option><option value="wide">旧版学号宽表</option><option value="long">旧版学号长表</option></select></label>
           <label>成绩文件 <input name="file" type="file" accept=".csv,.xlsx" required></label>
-          <small>CSV 或 XLSX。Excel 读取首个可见工作表，学号列请使用文本格式。</small>
+          <small id="grades-file-help">CSV 或 XLSX。第一列填学生登录账号，后面填各科成绩；无需学号、姓名或手动绑定。</small>
           <div>
-            <button type="submit" id="grades-submit">预览整班成绩</button>
+            <button type="submit" id="grades-submit">导入并保存成绩</button>
             <button type="button" class="ghost" id="grades-template">下载 CSV 模板</button>
             <button type="button" class="ghost" id="grades-xlsx-template">下载 Excel 模板</button>
           </div>

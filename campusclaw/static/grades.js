@@ -16,6 +16,7 @@
   const batchRows = $("grades-batch-rows");
   const batchStatus = $("grades-batch-status");
   let preview = null;
+  let accountRequest = null;
   let uploadRevision = 0;
   const svgNS = "http://www.w3.org/2000/svg";
   let session = 0;
@@ -49,21 +50,34 @@
     if (!hasScores) return;
     const series = new Map(items.map((item) => [`${item.exam_id}:${item.subject}`, item]));
     const width = Math.max(640, exams.length * 132 + 110);
-    const height = 272;
+    const allSubjects = !subject.value;
+    const height = allSubjects ? 420 : 272;
+    const bottom = height - 52;
+    const plotHeight = bottom - 30;
+    const percentages = items.filter((item) => item.count).map((item) => item.percent);
+    const low = Math.min(...percentages);
+    const high = Math.max(...percentages);
+    const padding = Math.max(5, (high - low) * 0.15);
+    const lower = allSubjects ? Math.max(0, Math.floor((low - padding) / 5) * 5) : 0;
+    const upper = allSubjects ? Math.min(100, Math.ceil((high + padding) / 5) * 5) : subjects[subject.value];
+    if (allSubjects) $("grades-chart-caption").textContent += ` · 纵轴自动缩放 ${lower}%–${upper}%`;
     const svg = node("svg", {viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": "考情分析图表"});
     svg.style.minWidth = exams.length > 4 ? `${width}px` : "";
-    const limit = subject.value ? subjects[subject.value] : 100;
-    const x = (i) => 81 + (exams.length === 1 ? (width - 162) / 2 : i * (width - 162) / (exams.length - 1));
-    const y = (value) => 220 - 190 * value / limit;
+    const spreadWidth = (displayed.length - 1) * 7;
+    const left = 60 + spreadWidth;
+    const right = width - 24 - spreadWidth;
+    const x = (i) => exams.length === 1 ? (left + right) / 2
+      : left + i * (right - left) / (exams.length - 1);
+    const y = (value) => bottom - plotHeight * (value - lower) / (upper - lower);
     for (let i = 0; i <= 5; i++) {
-      const value = limit * i / 5;
+      const value = lower + (upper - lower) * i / 5;
       svg.append(
         node("line", {x1: 45, x2: width - 20, y1: y(value), y2: y(value), stroke: "#ded8d8"}),
-        node("text", {x: 9, y: y(value) + 4, "font-size": 12}, `${value}${subject.value ? "" : "%"}`)
+        node("text", {x: 9, y: y(value) + 4, "font-size": 12, class: "grade-axis-label"}, `${Number(value.toFixed(1))}${subject.value ? "" : "%"}`)
       );
     }
     for (const [i, exam] of exams.entries()) {
-      svg.append(node("text", {x: x(i), y: 244, "text-anchor": "middle", "font-size": 12},
+      svg.append(node("text", {x: x(i), y: bottom + 24, "text-anchor": "middle", "font-size": 12},
         exam.title.length > 7 ? exam.title.slice(0, 6) + "…" : exam.title));
     }
     for (const [index, course] of displayed.entries()) {
@@ -169,7 +183,7 @@
     const {items} = await request(api + "/students");
     if (current !== session) return;
     const previous = scope.value;
-    scope.replaceChildren(option("", "班级总体"), ...items.map((item) => option(item.id, item.name || item.username)));
+    scope.replaceChildren(option("", "班级总体"), ...items.map((item) => option(item.id, item.username)));
     if (Array.from(scope.options).some((item) => item.value === previous)) scope.value = previous;
     bind.elements.student_id.replaceChildren(option("", "选择尚未绑定的学生账号"),
       ...items.filter((item) => !item.student_number).map((item) => option(item.id, item.username)));
@@ -245,6 +259,7 @@
 
   function clearPreview() {
     preview = null;
+    accountRequest = null;
     uploadRevision++;
     batchRows.replaceChildren();
     batchStatus.textContent = "";
@@ -254,8 +269,13 @@
 
   function updateFormat() {
     const wide = gradeFormat.value === "wide";
-    $("grades-submit").textContent = wide ? "预览整班成绩" : "导入成绩";
-    $("grades-xlsx-template").hidden = !wide;
+    const account = gradeFormat.value === "account";
+    bind.hidden = account;
+    $("grades-file-help").textContent = account
+      ? "CSV 或 XLSX。第一列填学生登录账号，后面填各科成绩；无需学号、姓名或手动绑定。"
+      : "旧版兼容格式：需要学号、姓名及本班学生绑定；账号表不需要这些步骤。";
+    $("grades-submit").textContent = account ? "导入并保存成绩" : wide ? "预览整班成绩" : "导入成绩";
+    $("grades-xlsx-template").hidden = !wide && !account;
   }
 
   function showImportError(error) {
@@ -322,15 +342,19 @@
   });
   importForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const pendingAccountRequest = accountRequest;
     clearPreview();
+    accountRequest = pendingAccountRequest;
     const current = uploadRevision;
     const wide = gradeFormat.value === "wide";
+    const account = gradeFormat.value === "account";
     const button = $("grades-submit");
     const formData = new FormData(importForm);
+    if (account) { accountRequest ??= crypto.randomUUID(); formData.set("request_id", accountRequest); }
     button.disabled = true;
     $("grades-import-errors").replaceChildren();
     try {
-      const result = await request(api + (wide ? "/batch/preview" : "/exams"), {
+      const result = await request(api + (account ? "/accounts/exams" : wide ? "/batch/preview" : "/exams"), {
         method: "POST", body: formData,
       });
       if (current !== uploadRevision) return;
@@ -338,7 +362,10 @@
         importStatus.textContent = "请核对预览并确认导入";
         showPreview(result, formData.get("file"));
       } else {
-        importStatus.textContent = `已导入 ${result.count} 条成绩`;
+        importStatus.textContent = account
+          ? `已保存 ${result.student_count} 名学生的 ${result.count} 条成绩，换账号或刷新后仍保留`
+          : `已导入 ${result.count} 条成绩`;
+        if (account) await loadStudents();
         refresh();
       }
     } catch (error) {
@@ -375,18 +402,20 @@
 
   async function downloadTemplate(format) {
     const wide = gradeFormat.value === "wide";
-    const endpoint = wide ? `/batch/template/${format}` : "/template";
+    const account = gradeFormat.value === "account";
+    const endpoint = account ? `/accounts/template/${format}` : wide ? `/batch/template/${format}` : "/template";
     try {
       const response = await fetch(api + endpoint, {headers: {Authorization: `Bearer ${state.token}`}});
       if (!response.ok) throw new Error("模板下载失败");
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
-      link.download = wide ? `class-grades.${format}` : "grade-template.csv";
+      link.download = account ? `account-grades.${format}` : wide ? `class-grades.${format}` : "grade-template.csv";
       link.click();
       URL.revokeObjectURL(url);
     } catch (error) { importStatus.textContent = error.message; }
   }
+  updateFormat();
   $("grades-template").addEventListener("click", () => downloadTemplate("csv"));
   $("grades-xlsx-template").addEventListener("click", () => downloadTemplate("xlsx"));
 })();

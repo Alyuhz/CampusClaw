@@ -229,6 +229,11 @@
       "name": "urllib3",
       "version": "2.8.0",
       "vulns": []
+    },
+    {
+      "name": "coverage",
+      "version": "7.18.0",
+      "vulns": []
     }
   ],
   "fixes": []

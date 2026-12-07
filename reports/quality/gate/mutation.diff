@@ -1,0 +1,11 @@
+--- tests/test_quality_gates.py
++++ tests/test_quality_gates.py
+@@ -33,7 +33,7 @@
+                 "endpoint": e,
+                 "concurrency": c,
+                 "repeat": 0,
+-                "p95_ms": 500,
++                "p95_ms": 501,
+                 "throughput": 10,
+                 "error_rate": 0,
+                 "samples": 20,

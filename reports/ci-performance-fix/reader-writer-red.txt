@@ -1,0 +1,20 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_reader_snapshot_does_not_block_writer_commit _______________
+
+app = <Flask 'campusclaw.app'>
+
+    def test_reader_snapshot_does_not_block_writer_commit(app):
+        reader = sqlite3.connect(app.config["DATABASE_PATH"], timeout=0.1)
+        writer = sqlite3.connect(app.config["DATABASE_PATH"], timeout=0.1)
+        try:
+            reader.execute("BEGIN")
+            assert reader.execute("SELECT username FROM users WHERE username='teacher-a'").fetchone()
+            writer.execute("UPDATE users SET username='teacher-a-updated' WHERE username='teacher-a'")
+>           writer.commit()
+E           sqlite3.OperationalError: database is locked
+
+tests/test_sqlite_concurrency.py:12: OperationalError
+=========================== short test summary info ============================
+FAILED tests/test_sqlite_concurrency.py::test_reader_snapshot_does_not_block_writer_commit
+1 failed in 0.26s

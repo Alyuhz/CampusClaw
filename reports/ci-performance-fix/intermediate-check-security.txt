@@ -1,0 +1,71 @@
+secret-scan: ok
+dependency-audit: ok; unhandled=0, exceptions=0
+.................F........................................               [100%]
+=================================== FAILURES ===================================
+___________________ test_parallel_initial_migration_is_safe ____________________
+
+app = <Flask 'campusclaw.app'>
+tmp_path = PosixPath('/private/var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/pytest-of-xiaoyuxiao/pytest-258/test_parallel_initial_migratio0')
+
+    def test_parallel_initial_migration_is_safe(app, tmp_path):
+        import concurrent.futures
+
+        from campusclaw import create_app
+
+        target = str(tmp_path / "parallel.sqlite3")
+
+        def initialize(_):
+            instance = create_app({**app.config, "DATABASE_PATH": target})
+            with instance.app_context():
+                return {
+                    row["version"]
+                    for row in db.get_db().execute("SELECT version FROM schema_migrations")
+                }
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+            assert (
+>               list(executor.map(initialize, range(2)))
+                == [{p.name for p in db.MIGRATIONS_DIR.glob("*.sql")}] * 2
+            )
+
+tests/test_security.py:295:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py:619: in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py:317: in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py:401: in __get_result
+    raise self._exception
+/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_security.py:286: in initialize
+    instance = create_app({**app.config, "DATABASE_PATH": target})
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+campusclaw/app.py:34: in create_app
+    init_db(app)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+app = <Flask 'campusclaw.app'>
+
+    def init_db(app: Flask) -> None:
+        with app.app_context():
+            connection = get_db()
+            # Audit writes must commit while another worker is reading search results.
+            # Enable once at startup, outside migrations; keep synchronous=FULL.
+>           mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.OperationalError: database is locked
+
+campusclaw/db.py:104: OperationalError
+=========================== short test summary info ============================
+FAILED tests/test_security.py::test_parallel_initial_migration_is_safe - sqli...
+1 failed, 57 passed in 16.03s
+....................................                                     [100%]
+36 passed in 8.19s
+make: *** [check-security] Error 1
