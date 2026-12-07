@@ -27,3 +27,7 @@ AI对照db/search_cache/telemetry实现；并发脚本、双worker真实HTTP、S
 - **实际结果**：本组JUnit见`quality/risk-concurrency.xml`；可复跑命令和退出码登记在`quality/verification.json`。本轮结果独立于上文历史实验，不表示旧实机/崩溃实验全部重跑。
 
 SQL计划只检查会话列表、个人成绩历史、FTS检索与LIKE回退；FTS虚拟索引和SQLite内部配置表不是业务表全扫，LIKE仍需扫描本班候选，不宣称全库所有查询无扫描。
+
+## CI修复补充：读写竞争
+
+手段：新增tests/test_sqlite_concurrency.py固定保持一个读快照，同时让另一连接提交；旧实现锁超时为红，WAL下成功并保持读快照隔离与FULL同步。命令`python -m pytest tests/test_sqlite_concurrency.py`，已接入`make check-risk`。原始红绿及Linux同参数对比见`ci-performance-fix/README.md`。本轮并发组新增读快照及启动锁重试2项；不覆盖之前的4项历史记录。

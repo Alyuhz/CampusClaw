@@ -1,0 +1,14 @@
+[
+  {
+    "text": "intermediate-check-security.txt",
+    "original_archive": "intermediate-check-security.raw.txt.gz",
+    "original_sha256": "815dee18dfabdf24997db810503cc097b023e1d0b836e6cd3b145c1340406906",
+    "normalization": "trailing whitespace only"
+  },
+  {
+    "text": "startup-race-red.txt",
+    "original_archive": "startup-race-red.raw.txt.gz",
+    "original_sha256": "815dee18dfabdf24997db810503cc097b023e1d0b836e6cd3b145c1340406906",
+    "normalization": "trailing whitespace only"
+  }
+]

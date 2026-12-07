@@ -1,0 +1,31 @@
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m ruff check .
+All checks passed!
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m ruff format --check .
+110 files already formatted
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m compileall -q campusclaw tests scripts apitest conftest.py
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m coverage run -m pytest --junitxml=reports/ci-performance-fix/full/pytest.xml
+........................................................................ [ 36%]
+........................................................................ [ 73%]
+.....................................................                    [100%]
+197 passed in 142.53s (0:02:22)
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m coverage json -o reports/ci-performance-fix/coverage.json
+Wrote JSON report to reports/ci-performance-fix/coverage.json
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m coverage xml -o reports/ci-performance-fix/coverage.xml
+Wrote XML report to reports/ci-performance-fix/coverage.xml
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python scripts/check_coverage.py reports/ci-performance-fix/coverage.json
+search_cache: 26/26 lines
+mcp_contract: 21/25 lines
+grade_import: 191/227 lines
+learning_evidence: 23/24 lines
+guidance: 53/56 lines
+coverage-gate: PASS
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python apitest/run_all.py
+..................................................                       [100%]
+50 passed in 17.76s
+接口报告 /Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw-integrated-preview/apitest/reports/index.html
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python scripts/check_layout.py
+layout: ok
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python scripts/secret_scan.py
+secret-scan: ok
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python scripts/validate_change.py
+spec-check: ok (1 archived change)

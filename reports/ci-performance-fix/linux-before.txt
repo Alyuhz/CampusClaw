@@ -1,0 +1,13 @@
+{"variant": "before", "endpoint": "search", "repeat": 0, "concurrency": 1, "samples": 120, "throughput": 60.0, "p95_ms": 18.57612500000272, "error_rate": 0.0}
+{"variant": "before", "endpoint": "search", "repeat": 0, "concurrency": 4, "samples": 82, "throughput": 41.0, "p95_ms": 178.89979200000283, "error_rate": 0.0}
+{"variant": "before", "endpoint": "query", "repeat": 0, "concurrency": 1, "samples": 1353, "throughput": 676.5, "p95_ms": 2.7132080000029646, "error_rate": 0.0}
+{"variant": "before", "endpoint": "query", "repeat": 0, "concurrency": 4, "samples": 1240, "throughput": 620.0, "p95_ms": 27.163916999995763, "error_rate": 0.0}
+{"variant": "before", "endpoint": "submit", "repeat": 0, "concurrency": 1, "samples": 183, "throughput": 91.5, "p95_ms": 15.413166000001866, "error_rate": 0.0}
+{"variant": "before", "endpoint": "submit", "repeat": 0, "concurrency": 4, "samples": 219, "throughput": 109.5, "p95_ms": 113.23854199999772, "error_rate": 0.0}
+{"variant": "after", "endpoint": "search", "repeat": 0, "concurrency": 1, "samples": 639, "throughput": 319.5, "p95_ms": 5.01683399999564, "error_rate": 0.0}
+{"variant": "after", "endpoint": "search", "repeat": 0, "concurrency": 4, "samples": 629, "throughput": 314.5, "p95_ms": 9.438333999995052, "error_rate": 0.0}
+{"variant": "after", "endpoint": "query", "repeat": 0, "concurrency": 1, "samples": 1005, "throughput": 502.5, "p95_ms": 3.3379160000066577, "error_rate": 0.0}
+{"variant": "after", "endpoint": "query", "repeat": 0, "concurrency": 4, "samples": 794, "throughput": 397.0, "p95_ms": 16.77895899999271, "error_rate": 0.0}
+{"variant": "after", "endpoint": "submit", "repeat": 0, "concurrency": 1, "samples": 197, "throughput": 98.5, "p95_ms": 14.410333000000719, "error_rate": 0.0}
+{"variant": "after", "endpoint": "submit", "repeat": 0, "concurrency": 4, "samples": 203, "throughput": 101.5, "p95_ms": 119.3041670000099, "error_rate": 0.0}
+performance-gate: PASS

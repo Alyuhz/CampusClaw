@@ -37,6 +37,7 @@ def get_db() -> sqlite3.Connection:
         connection = sqlite3.connect(database)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA synchronous = FULL")
         g.db = connection
     return g.db
 
@@ -96,9 +97,31 @@ def _apply_migrations(connection: sqlite3.Connection) -> None:
         raise
 
 
+def _enable_wal(connection: sqlite3.Connection) -> None:
+    # Simultaneous first startup may return SQLITE_BUSY while changing journal mode.
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+            if mode.lower() != "wal":
+                raise sqlite3.OperationalError("Database storage does not support WAL")
+            return
+        except sqlite3.OperationalError as error:
+            if (
+                getattr(error, "sqlite_errorcode", None)
+                not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                or time.monotonic() >= deadline
+            ):
+                raise
+            time.sleep(0.02)
+
+
 def init_db(app: Flask) -> None:
     with app.app_context():
         connection = get_db()
+        # Audit writes must commit while another worker is reading search results.
+        # Enable once at startup, outside migrations; keep synchronous=FULL.
+        _enable_wal(connection)
         _apply_migrations(connection)
         with _write_transaction():
             _seed_users(connection, app)

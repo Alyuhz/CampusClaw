@@ -1,0 +1,17 @@
+{
+  "source": "User-provided GitHub Actions step output, not a local measurement",
+  "url": "https://github.com/Alyuhz/CampusClaw/actions/runs/47846856482/job/146724812033",
+  "commit": "2abc7426aca11d3988165445f56cb0d2c3a53ac2",
+  "command": "make check-performance PYTHON=python",
+  "failed_case": {
+    "variant": "before",
+    "endpoint": "search",
+    "concurrency": 4,
+    "repeat": 0,
+    "samples": 50,
+    "throughput": 25,
+    "p95_ms": 595.0375030000146,
+    "error_rate": 0
+  },
+  "exit_code": 2
+}

@@ -375,3 +375,7 @@ make check-risk
 本地短测不能代表生产容量；原90组合及缓存收益实验仍保留在`reports/bench.md`。
 `check-risk`生成三份JUnit和`sql-plans.json`。七类核查问题、手段和判据见`reports/quality/checklist.md`，最终正文见`report.md`。
 CI按相同三条门禁后构建镜像；工作流文件更新不等于已远端通过或已开启主干保护。
+
+### SQLite并发读写
+
+应用启动时启用WAL，保持FULL同步，避免资料检索阻塞审计提交。数据库必须在本机文件系统/本地Docker卷，不能放不支持WAL共享内存锁的网络盘。在线备份使用SQLite backup API；运行中不要仅复制主库或删除-wal/-shm。CI修复的同环境对比和先红后绿测试见`reports/ci-performance-fix/README.md`，复跑原`make check-performance`，阈值未放宽。
