@@ -1,0 +1,100 @@
+{
+  "baseline_commit": "eb7d596",
+  "checks": [
+    {
+      "name": "SEC-03-A 前置三表为0",
+      "pass": true,
+      "detail": {
+        "counts_before": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "SEC-03-A 学生上传403",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": {
+          "code": 1204,
+          "data": null,
+          "message": "无权执行此操作"
+        }
+      }
+    },
+    {
+      "name": "SEC-03-A 拒绝后三表不变",
+      "pass": true,
+      "detail": {
+        "counts_after": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "SEC-03-A 教师上传201",
+      "pass": true,
+      "detail": {
+        "status": 201,
+        "body": {
+          "code": 0,
+          "data": {
+            "chunks": 1,
+            "id": 1
+          },
+          "message": "ok"
+        }
+      }
+    },
+    {
+      "name": "SEC-02-A 本班检索命中",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "hits": 1
+      }
+    },
+    {
+      "name": "SEC-02-A 跨班检索为空",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "items": []
+      }
+    },
+    {
+      "name": "SEC-02-A 伪造class_id不扩权",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "SEC-02-A 跨班详情404",
+      "pass": true,
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "name": "SEC-02-A 不存在详情404",
+      "pass": true,
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "name": "SEC-02-A 两响应体逐字节一致",
+      "pass": true,
+      "detail": {
+        "cross_body": "{\"code\":1304,\"data\":null,\"message\":\"资源不存在\"}\n",
+        "missing_body": "{\"code\":1304,\"data\":null,\"message\":\"资源不存在\"}\n"
+      }
+    }
+  ],
+  "all_pass": true
+}

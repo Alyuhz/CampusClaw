@@ -1,0 +1,54 @@
+{
+  "baseline_commit": "7bc0d5e",
+  "checks": [
+    {
+      "name": "登录教师200",
+      "pass": true,
+      "detail": {
+        "role": "teacher"
+      }
+    },
+    {
+      "name": "教师上传201",
+      "pass": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "name": "登录学生200",
+      "pass": true,
+      "detail": {
+        "role": "student"
+      }
+    },
+    {
+      "name": "学生问答200且带引用",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "citations": [
+          {
+            "chunk_id": 1,
+            "chunk_index": 0,
+            "end_line": 2,
+            "material_id": 1,
+            "score": -7e-06,
+            "snippet": "# 数据库 数据库事务隔离级别分为读未提交、读已提交、可重复读、串行化。",
+            "start_line": 1,
+            "title": "review07 讲义"
+          }
+        ]
+      }
+    },
+    {
+      "name": "换班详情404且同体",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "{\"code\":1304,\"data\":null,\"message\":\"资源不存在\"}\n"
+      }
+    }
+  ],
+  "all_pass": true
+}
