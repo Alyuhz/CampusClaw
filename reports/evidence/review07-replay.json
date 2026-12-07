@@ -1,5 +1,5 @@
 {
-  "baseline_commit": "57ffeb7",
+  "baseline_commit": "7bc0d5e",
   "checks": [
     {
       "name": "登录教师200",
@@ -33,26 +33,6 @@
             "chunk_index": 0,
             "end_line": 2,
             "material_id": 1,
-            "score": -7e-06,
-            "snippet": "# 数据库 数据库事务隔离级别分为读未提交、读已提交、可重复读、串行化。",
-            "start_line": 1,
-            "title": "review07 讲义"
-          },
-          {
-            "chunk_id": 2,
-            "chunk_index": 0,
-            "end_line": 2,
-            "material_id": 2,
-            "score": -7e-06,
-            "snippet": "# 数据库 数据库事务隔离级别分为读未提交、读已提交、可重复读、串行化。",
-            "start_line": 1,
-            "title": "review07 讲义"
-          },
-          {
-            "chunk_id": 3,
-            "chunk_index": 0,
-            "end_line": 2,
-            "material_id": 3,
             "score": -7e-06,
             "snippet": "# 数据库 数据库事务隔离级别分为读未提交、读已提交、可重复读、串行化。",
             "start_line": 1,
