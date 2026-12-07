@@ -1,0 +1,7 @@
+secret-scan: ok
+dependency-audit: unavailable/invalid (JSONDecodeError)
+..........................................................               [100%]
+58 passed in 15.47s
+....................................                                     [100%]
+36 passed in 7.73s
+make: *** [check-security] Error 1

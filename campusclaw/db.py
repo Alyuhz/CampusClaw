@@ -1741,3 +1741,58 @@ def list_advice(session_id):
             (actor["class_id"], actor["id"]),
         )
     ]
+
+
+def import_account_grades(
+    session_id, event_id, request_id, digest, title, year, semester, students, rows, missing
+):
+    from .grade_import import RowErrors
+
+    with _write_transaction() as connection:
+        actor = _lesson_actor(session_id, teacher=True)
+        class_id = actor["class_id"]
+        prior = connection.execute(
+            "SELECT class_id,actor_id,choices_digest,receipt FROM grade_import_batches "
+            "WHERE batch_id=?",
+            (request_id,),
+        ).fetchone()
+        if prior:
+            if (
+                prior["class_id"] != class_id
+                or prior["actor_id"] != actor["id"]
+                or prior["choices_digest"] != digest
+            ):
+                raise _conflict("导入请求编号冲突，请重新发起")
+            return json.loads(prior["receipt"]), False
+        roster, errors = {}, RowErrors()
+        for username, source in students.items():
+            student = connection.execute(
+                "SELECT id,username FROM users WHERE username=? AND class_id=? AND role='student'",
+                (username, class_id),
+            ).fetchone()
+            if student is None:
+                errors.add(source["line"], "账号", "账号不存在或不属于本班学生")
+            else:
+                roster[username] = {"student_id": student["id"]}
+        if errors.count:
+            raise errors
+        for username, student in roster.items():
+            profile = connection.execute(
+                "SELECT student_id FROM student_grade_profiles WHERE class_id=? AND student_id=?",
+                (class_id, student["student_id"]),
+            ).fetchone()
+            if profile is None:
+                connection.execute(
+                    "INSERT INTO student_grade_profiles(class_id,student_id,student_number,name) "
+                    "VALUES(?,?,?,?)",
+                    (class_id, student["student_id"], secrets.token_hex(16), username),
+                )
+        result = _write_grade_exam(connection, actor, event_id, title, year, semester, rows, roster)
+        result.update(student_count=len(students), missing_count=missing)
+        connection.execute(
+            "INSERT INTO grade_import_batches"
+            "(batch_id,class_id,actor_id,exam_id,choices_digest,receipt) "
+            "VALUES(?,?,?,?,?,?)",
+            (request_id, class_id, actor["id"], result["id"], digest, json.dumps(result)),
+        )
+        return result, True

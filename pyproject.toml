@@ -14,3 +14,11 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.coverage.run]
+branch = true
+source = ["campusclaw"]
+relative_files = true
+
+[tool.coverage.report]
+show_missing = true

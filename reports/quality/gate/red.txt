@@ -1,0 +1,142 @@
+.FFFFFF.                                                                 [100%]
+=================================== FAILURES ===================================
+____________ test_performance_rejects_bad_measurements[p95_ms-501] _____________
+
+field = 'p95_ms', value = 501
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("p95_ms", 501),
+            ("p95_ms", math.nan),
+            ("throughput", 9.99),
+            ("error_rate", 0.001),
+            ("samples", 19),
+            ("p95_ms", None),
+        ],
+    )
+    def test_performance_rejects_bad_measurements(field, value):
+        data = performance_fixture()
+>       assert not performance_errors(data)
+E       assert not ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...]
+E        +  where ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...] = performance_errors({'parameters': {'duration': 2, 'warmup': 1, 'repeats': 1, 'concurrency': [1, 4], ...}, 'cases': [{'variant': 'before',...currency': 1, 'repeat': 0, ...}, {'variant': 'before', 'endpoint': 'search', 'concurrency': 4, 'repeat': 0, ...}, ...]})
+
+/var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py:71: AssertionError
+____________ test_performance_rejects_bad_measurements[p95_ms-nan] _____________
+
+field = 'p95_ms', value = nan
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("p95_ms", 501),
+            ("p95_ms", math.nan),
+            ("throughput", 9.99),
+            ("error_rate", 0.001),
+            ("samples", 19),
+            ("p95_ms", None),
+        ],
+    )
+    def test_performance_rejects_bad_measurements(field, value):
+        data = performance_fixture()
+>       assert not performance_errors(data)
+E       assert not ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...]
+E        +  where ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...] = performance_errors({'parameters': {'duration': 2, 'warmup': 1, 'repeats': 1, 'concurrency': [1, 4], ...}, 'cases': [{'variant': 'before',...currency': 1, 'repeat': 0, ...}, {'variant': 'before', 'endpoint': 'search', 'concurrency': 4, 'repeat': 0, ...}, ...]})
+
+/var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py:71: AssertionError
+__________ test_performance_rejects_bad_measurements[throughput-9.99] __________
+
+field = 'throughput', value = 9.99
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("p95_ms", 501),
+            ("p95_ms", math.nan),
+            ("throughput", 9.99),
+            ("error_rate", 0.001),
+            ("samples", 19),
+            ("p95_ms", None),
+        ],
+    )
+    def test_performance_rejects_bad_measurements(field, value):
+        data = performance_fixture()
+>       assert not performance_errors(data)
+E       assert not ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...]
+E        +  where ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...] = performance_errors({'parameters': {'duration': 2, 'warmup': 1, 'repeats': 1, 'concurrency': [1, 4], ...}, 'cases': [{'variant': 'before',...currency': 1, 'repeat': 0, ...}, {'variant': 'before', 'endpoint': 'search', 'concurrency': 4, 'repeat': 0, ...}, ...]})
+
+/var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py:71: AssertionError
+_________ test_performance_rejects_bad_measurements[error_rate-0.001] __________
+
+field = 'error_rate', value = 0.001
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("p95_ms", 501),
+            ("p95_ms", math.nan),
+            ("throughput", 9.99),
+            ("error_rate", 0.001),
+            ("samples", 19),
+            ("p95_ms", None),
+        ],
+    )
+    def test_performance_rejects_bad_measurements(field, value):
+        data = performance_fixture()
+>       assert not performance_errors(data)
+E       assert not ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...]
+E        +  where ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...] = performance_errors({'parameters': {'duration': 2, 'warmup': 1, 'repeats': 1, 'concurrency': [1, 4], ...}, 'cases': [{'variant': 'before',...currency': 1, 'repeat': 0, ...}, {'variant': 'before', 'endpoint': 'search', 'concurrency': 4, 'repeat': 0, ...}, ...]})
+
+/var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py:71: AssertionError
+____________ test_performance_rejects_bad_measurements[samples-19] _____________
+
+field = 'samples', value = 19
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("p95_ms", 501),
+            ("p95_ms", math.nan),
+            ("throughput", 9.99),
+            ("error_rate", 0.001),
+            ("samples", 19),
+            ("p95_ms", None),
+        ],
+    )
+    def test_performance_rejects_bad_measurements(field, value):
+        data = performance_fixture()
+>       assert not performance_errors(data)
+E       assert not ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...]
+E        +  where ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...] = performance_errors({'parameters': {'duration': 2, 'warmup': 1, 'repeats': 1, 'concurrency': [1, 4], ...}, 'cases': [{'variant': 'before',...currency': 1, 'repeat': 0, ...}, {'variant': 'before', 'endpoint': 'search', 'concurrency': 4, 'repeat': 0, ...}, ...]})
+
+/var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py:71: AssertionError
+____________ test_performance_rejects_bad_measurements[p95_ms-None] ____________
+
+field = 'p95_ms', value = None
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("p95_ms", 501),
+            ("p95_ms", math.nan),
+            ("throughput", 9.99),
+            ("error_rate", 0.001),
+            ("samples", 19),
+            ("p95_ms", None),
+        ],
+    )
+    def test_performance_rejects_bad_measurements(field, value):
+        data = performance_fixture()
+>       assert not performance_errors(data)
+E       assert not ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...]
+E        +  where ["threshold exceeded: ('before', 'submit', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'submit'...', 1, 0); p95=501, rps=10, errors=0", "threshold exceeded: ('before', 'search', 4, 0); p95=501, rps=10, errors=0", ...] = performance_errors({'parameters': {'duration': 2, 'warmup': 1, 'repeats': 1, 'concurrency': [1, 4], ...}, 'cases': [{'variant': 'before',...currency': 1, 'repeat': 0, ...}, {'variant': 'before', 'endpoint': 'search', 'concurrency': 4, 'repeat': 0, ...}, ...]})
+
+/var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py:71: AssertionError
+=========================== short test summary info ============================
+FAILED ../../../../../../var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py::test_performance_rejects_bad_measurements[p95_ms-501]
+FAILED ../../../../../../var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py::test_performance_rejects_bad_measurements[p95_ms-nan]
+FAILED ../../../../../../var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py::test_performance_rejects_bad_measurements[throughput-9.99]
+FAILED ../../../../../../var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py::test_performance_rejects_bad_measurements[error_rate-0.001]
+FAILED ../../../../../../var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py::test_performance_rejects_bad_measurements[samples-19]
+FAILED ../../../../../../var/folders/cr/lm6wwmt555z846775lbm6h580000gn/T/campusclaw-quality-gate-kte7k369/test_quality_gate.py::test_performance_rejects_bad_measurements[p95_ms-None]
+6 failed, 2 passed in 0.02s

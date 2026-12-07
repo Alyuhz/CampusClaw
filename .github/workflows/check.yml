@@ -19,7 +19,8 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: make check PYTHON=python
       - run: make check-security PYTHON=python
-      - name: Build only after both gates succeed
+      - run: make check-performance PYTHON=python
+      - name: Build only after all gates succeed
         run: make image PYTHON=python
         env:
           SOURCE_REVISION: ${{ github.sha }}
@@ -29,3 +30,11 @@ jobs:
           path: |
             reports/lesson10/build.json
             reports/lesson10/image.tar
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-evidence-${{ github.sha }}
+          path: |
+            reports/quality/
+            reports/guided-assistant/*pytest.xml

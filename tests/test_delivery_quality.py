@@ -34,6 +34,7 @@ def test_ci_gates_precede_build():
     assert (
         workflow.index("run: make check PYTHON=python")
         < workflow.index("run: make check-security PYTHON=python")
+        < workflow.index("run: make check-performance PYTHON=python")
         < workflow.index("run: make image PYTHON=python")
     )
     assert "continue-on-error: true" not in workflow

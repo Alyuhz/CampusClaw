@@ -245,3 +245,75 @@ def wide_rows(suffix, raw):
         csv.Error,
     ) as error:
         raise invalid_file("文件损坏或编码不受支持") from error
+
+
+def account_rows(suffix, raw):
+    """Read account-first grades while reusing the validated subject/score parser."""
+    errors = RowErrors()
+    try:
+        if suffix == "csv":
+            reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+            source = []
+            while True:
+                line = reader.line_num + 1
+                try:
+                    source.append((line, next(reader)))
+                except StopIteration:
+                    break
+                if len(source) > MAX_ROWS + 1:
+                    raise invalid_file("成绩不能超过 5000 行")
+        else:
+            source = list(enumerate(workbook_rows(raw, None), 1))
+        if not source or not source[0][1] or source[0][1][0] not in ("账号", "学生账号"):
+            errors.add(1, "表头", "第一列必须为账号，后面填写科目，不需要学号和姓名")
+            raise errors
+        transformed = [(1, ["学号", "姓名", *source[0][1][1:]])]
+        accounts, seen = {}, set()
+        for line, values in source[1:]:
+            if values is None:
+                errors.add(line, "单元格", "不能包含公式")
+                continue
+            if not values or not any(value is not None and str(value).strip() for value in values):
+                continue
+            account = values[0]
+            if (
+                not isinstance(account, str)
+                or not 1 <= len(account.strip()) <= 64
+                or any(ord(char) < 32 for char in account)
+            ):
+                errors.add(line, "账号", "请输入文本形式的学生登录账号，长度1至64字符")
+                continue
+            account = account.strip()
+            if account in seen:
+                errors.add(line, "账号", "同一账号只能占一行")
+            seen.add(account)
+            key = f"row_{line}"
+            accounts[key] = account
+            transformed.append((line, [key, account, *values[1:]]))
+        if errors.count:
+            raise errors
+        students, scores, missing = wide_data(iter(transformed))
+        return (
+            {
+                accounts[key]: {**value, "username": accounts[key]}
+                for key, value in students.items()
+            },
+            [
+                (line, accounts[key], name, subject, score)
+                for line, key, name, subject, score in scores
+            ],
+            missing,
+        )
+    except (
+        BadZipFile,
+        DefusedXmlException,
+        InvalidFileException,
+        UnicodeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        OSError,
+        csv.Error,
+    ) as error:
+        raise invalid_file("文件损坏或编码不受支持") from error

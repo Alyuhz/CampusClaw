@@ -259,3 +259,55 @@ def batch_confirm():
     except RowErrors as error:
         return row_error(error)
     return api_response(result, status=201 if created else 200)
+
+
+@bp.get("/accounts/template/<format_name>")
+@auth_required("teacher")
+def account_template(format_name):
+    headers = ("账号", *SUBJECTS)
+    if format_name == "csv":
+        result, mime = "\ufeff" + ",".join(headers) + "\r\n", "text/csv"
+    elif format_name == "xlsx":
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "学生成绩"
+        sheet.column_dimensions["A"].number_format = "@"
+        sheet.append(headers)
+        output = BytesIO()
+        book.save(output)
+        result, mime = (
+            output.getvalue(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+    else:
+        raise not_found()
+    return Response(
+        result,
+        mimetype=mime,
+        headers={"Content-Disposition": f"attachment; filename=account-grades.{format_name}"},
+    )
+
+
+@bp.post("/accounts/exams")
+@auth_required("teacher")
+def account_import():
+    from uuid import UUID
+
+    from .grade_import import account_rows
+
+    suffix, raw = batch_file(("title", "year", "semester", "request_id"))
+    title = string(request.form, "title", 1, 80)
+    year, semester = term(request.form, required=True)
+    try:
+        rid = "accounts-" + str(UUID(string(request.form, "request_id", 36, 36)))
+    except ValueError as error:
+        raise invalid() from error
+    digest = hashlib.sha256(json.dumps([title, year, semester]).encode() + raw).hexdigest()
+    try:
+        students, scores, missing = account_rows(suffix, raw)
+        result, created = db.import_account_grades(
+            g.token_id, g.event_id, rid, digest, title, year, semester, students, scores, missing
+        )
+    except RowErrors as error:
+        return row_error(error)
+    return api_response(result, status=201 if created else 200)

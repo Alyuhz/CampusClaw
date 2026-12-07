@@ -70,6 +70,7 @@ def protect_api() -> None:
                 "mcp.disconnect",
                 "grades.bind_student",
                 "grades.import_exam",
+                "grades.account_import",
                 "grades.batch_preview",
                 "grades.batch_confirm",
             }

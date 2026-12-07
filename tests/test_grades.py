@@ -44,6 +44,7 @@ def test_grade_import_and_interactive_chart_in_browser(app):
             teacher.goto(root + "/?page=grades")
             login_page(teacher, "teacher-a", "teacher-pass")
             teacher.get_by_text("导入成绩", exact=True).first.click()
+            choose_option(teacher.locator("#grades-format"), "long")
             bindings = teacher.locator("#grades-bind")
             choose_option(bindings.locator("select"), label="student-a")
             bindings.locator("[name=student_number]").fill("00123")
@@ -72,6 +73,9 @@ def test_grade_import_and_interactive_chart_in_browser(app):
             expect(student.locator("#grades-chart-caption")).to_contain_text("全科得分率")
             points = student.locator(".grade-point")
             expect(points).to_have_count(2)
+            labels = student.locator(".grade-axis-label").all_text_contents()
+            assert min(float(value.rstrip("%")) for value in labels) > 0
+            expect(student.locator("#grades-chart-caption")).to_contain_text("纵轴自动缩放")
             points.first.hover()
             expect(student.locator("#grades-tooltip")).to_contain_text("80%")
             choose_option(student.locator("#grades-subject"), "数学")
@@ -141,6 +145,7 @@ def test_wide_import_from_browser_and_student_history(app):
             teacher.goto(root + "/?page=grades")
             login_page(teacher, "teacher-a", "teacher-pass")
             teacher.locator("#grades-import-panel summary").click()
+            choose_option(teacher.locator("#grades-format"), "wide")
             form = teacher.locator("#grades-import")
             form.locator("[name=title]").fill("整班样例")
             form.locator("[name=year]").fill("2026")
@@ -171,6 +176,7 @@ def test_wide_import_from_browser_and_student_history(app):
             expect(student.locator("#grades-table")).to_contain_text("0/150")
             expect(student.locator("#grades-table")).to_contain_text("80/100")
             expect(student.locator("#grades-table")).not_to_contain_text("135/150")
+            expect(student.locator(".grade-axis-label").first).to_have_text("0%")
             browser.close()
     finally:
         server.shutdown()

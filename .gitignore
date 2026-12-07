@@ -221,3 +221,6 @@ __marimo__/
 
 # guided-assistant local API test outputs
 /apitest/reports/
+
+# Local runtime data: accounts, conversations and uploaded records
+/data/

@@ -1,0 +1,9 @@
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m pytest tests/test_security.py::test_csrf_concurrent_consume_once tests/test_security.py::test_parallel_initial_migration_is_safe tests/test_learning_support.py::test_learning_migration_and_generation_concurrency apitest/cases/test_account_grade_import.py::test_account_import_concurrent_retry_has_one_exam --junitxml=reports/quality/risk-concurrency.xml
+....                                                                     [100%]
+4 passed in 1.24s
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m pytest tests/test_delivery.py::test_revision_rolls_back_with_audit tests/test_security.py::test_audit_failure_rolls_back_upload apitest/cases/test_account_grade_import.py::test_account_import_errors_are_atomic_and_scoped apitest/cases/test_account_grade_import.py::test_account_import_audit_failure_rolls_back_everything tests/test_query_plans.py --junitxml=reports/quality/risk-transaction.xml
+.....                                                                    [100%]
+5 passed in 0.92s
+/Users/xiaoyuxiao/sspku_xyx/互联网/xiaozuzuoye/CampusClaw/.venv/bin/python -m pytest tests/test_security.py::test_sec01_matrix tests/test_security.py::test_sec02_both_search_paths tests/test_security.py::test_sec03_no_residual_data tests/test_security.py::test_sec04_direct_session_roles_and_ownership apitest/cases/test_account_grade_import.py --junitxml=reports/quality/risk-authz.xml
+............                                                             [100%]
+12 passed in 2.32s
