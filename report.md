@@ -1,81 +1,81 @@
 # CampusClaw 项目报告
 
-仓库：https://github.com/Alyuhz/CampusClaw 。组号、真实姓名与成员分工请成员核对填写；不以Git作者名或提交次数推断真实姓名及工作量。演示视频链接：待录制上传后填写。
+- 项目：CampusClaw 班级学习空间
+- 组号：________
+- 成员与分工：肖雨潇——辅导助手、MCP工具、成绩导入与分析、前端和测试（`campusclaw/`、`apitest/cases/`、`reports/ci-performance-fix/README.md`）；吕雨钊——规则、依赖修复、报告与证据整理（`.cursor/rules/review.mdc`、`requirements-dev.lock`、`reports/gate-red-green.md`、`reports/review-04.md`、`reports/review-07.md`）。
+- 仓库：https://github.com/Alyuhz/CampusClaw
+- 演示视频下载地址：________
+- Harness：Codex；支撑记录：仓库根目录 `reports/`
+- 报告日期：2026-12-08
 
 ## 1 一句话介绍
 
-CampusClaw 为教师和学生提供按班级隔离的资料检索、AI辅导与工具调用、账号成绩导入和趋势分析，以及个人学习建议和错题复习，帮助把课程资料、考试表现与后续学习连起来。
+CampusClaw 面向班级教师和学生，集中管理课程资料、AI解题问答、成绩和错题，帮助解决资料分散、学习记录难以衔接复习安排的问题，按班级与个人权限隔离数据。
 
 ## 2 AI 写了什么
 
-全部代码和规约由AI生成是课程默认前提。本次使用的Harness是 **Codex**；仓库还保存兼容Cursor的`.cursor/rules/`，规则文件存在不等于证明本轮使用了Cursor。
+项目代码、规约及文档由AI生成，使用Harness为Codex。代码与规约以外的产出如下：
 
-代码和规约之外的AI产出如下，每项均有仓库落点：
+| 产出 | 内容与仓库位置 |
+|---|---|
+| 常驻规则 | `AGENTS.md`、`.cursor/rules/review.mdc`：七类核查问题、手段与判据 |
+| 测试用例 | `tests/test_security.py`、`tests/test_sqlite_concurrency.py`、`apitest/cases/test_account_grade_import.py`：身份与跨班反例、读写竞争、成绩重复提交和故障回滚断言 |
+| 审核记录 | `reports/review-06.md`、`reports/review-09.md`、`reports/review-11.md`：发现、判据、修复与复测 |
+| 三查记录 | `reports/risk-concurrency.md`、`reports/risk-transaction.md`、`reports/risk-authz.md`：用例与结果 |
+| 压测与验证编排 | `scripts/bench.py`、`reports/bench.md`、`Makefile`、`.github/workflows/check.yml` |
+| 使用说明 | `README.md`：环境准备、启动、功能与验证命令 |
 
-| 产出 | 内容 | 位置 |
+七类清单全文：`reports/quality/checklist.md`，常驻规则见上述规则文件。
+
+| 类别 | 核查问题 | 手段与判据 |
 |---|---|---|
-| 常驻规则 | 授权、数据访问、秘密与完成定义，七类核查的问题/手段/判据 | [AGENTS.md](AGENTS.md)、[review.mdc](.cursor/rules/review.mdc)、[testing.mdc](.cursor/rules/testing.mdc)及`.cursor/rules/`其余规范 |
-| 测试用例 | 正常、失败、边界；接口内容与落库核对；越权和注入反例 | `tests/`、`apitest/cases/`；新增[成绩并发与回滚](apitest/cases/test_account_grade_import.py)、[质量阈值](tests/test_quality_gates.py)、[SQL计划](tests/test_query_plans.py) |
-| 评审记录 | 每份写手段、对象、判据、实际结果，区分AI与人工 | [review-08](reports/review-08.md)、[review-09](reports/review-09.md)、[review-10](reports/review-10.md)；历史`review-02`～`review-07`保留 |
-| 高风险检查 | 并发幂等、事务回滚、身份与班级隔离 | [并发](reports/risk-concurrency.md)、[事务](reports/risk-transaction.md)、[权限](reports/risk-authz.md) |
-| 压测与判定 | HTTP负载、缓存前后实验、P95/吞吐/错误率失败阈值 | [bench.py](scripts/bench.py)、[analyze_bench.py](scripts/analyze_bench.py)、[check_performance.py](scripts/check_performance.py)、[报告](reports/bench.md) |
-| 验证编排 | 功能、安全、覆盖率、性能、三查与CI构建顺序 | [Makefile](Makefile)、[CI](.github/workflows/check.yml)、[check_coverage.py](scripts/check_coverage.py)、[命令登记](reports/commands.md) |
-| 使用说明 | 环境外置、启动、账号、导入与验证命令 | [README.md](README.md)、[数据字典](docs/data-dictionary.md) |
-| 证据索引与报告 | 七类清单、场景映射、当前实测原始输出、结果摘要 | [清单](reports/quality/checklist.md)、[本次映射](reports/quality/traceability.md)、[实测汇总](reports/quality/verification.json)、本文件 |
-
-七类检查均有核查问题、检查手段和可判定标准，全文见[七类清单](reports/quality/checklist.md)，常驻于`AGENTS.md`与`.cursor/rules/review.mdc`：
-
-| 类别 | 核查问题与手段 | 判据 |
-|---|---|---|
-| 接口入口 | 脚本接口用例校验参数、身份和资源归属 | 非法400、未登录401；跨班与不存在404完整响应一致 |
-| 业务逻辑 | AI对照规约；脚本断言正常/失败/边界业务结果 | 对应用例通过；未实现功能不计绿 |
-| 数据库 | 脚本捕获实际SQL解释计划、迁移与故障回滚 | 指定热点无裸业务全表扫描；事务失败无残留 |
-| 公共函数 | 单元测试及逐文件行覆盖率门禁 | 五个指定公共模块各≥80%，缺失失败；不宣称全应用达80% |
-| 错误处理 | 超时、重复提交、依赖失败故障注入 | 错误码、降级与终态有断言，不伪装成功 |
-| 安全 | 依赖审计、全历史密钥扫描、安全反例 | 未处置漏洞0、秘密扫描无命中、反例全绿 |
-| 性能 | 固定HTTP负载及绝对阈值检查 | 12项各P95≤500ms、吞吐≥10/s、错误率0、样本≥20 |
+| 接口入口 | 参数、身份、状态码是否正确 | 脚本断言非法400、未登录401、资源归属与404响应 |
+| 业务逻辑 | 正常与失败分支是否符合规约 | AI对照规约，脚本核对响应及实际落库结果 |
+| 数据库 | 事务、迁移和热点查询是否正确 | 故障回滚、并行迁移、指定SQL解释计划 |
+| 公共函数 | 空值与边界是否覆盖 | 单元测试，五个指定模块各≥80%行覆盖率 |
+| 错误处理 | 超时、重试及依赖异常如何处理 | 故障注入，断言错误码、降级与失败终态 |
+| 安全 | 是否越权、注入或泄露秘密 | 安全反例、秘密扫描与依赖审计 |
+| 性能 | 并发下是否满足阈值 | 12组HTTP测量各P95≤500ms、吞吐≥10/s、错误率0、样本≥20 |
 
 ## 3 审核记录
 
-优先采用模块迭代中已有的审核与配套测试，本轮交付检查单独标注。以下为AI自审或脚本记录，不冒充同伴批准：
-
-| 文件 | 手段 | 查了什么与结论 |
-|---|---|---|
-| [review-06](reports/review-06.md) | 模块迭代中的AI自审 + 脚本 | 发现非ASCII指标凭据返回500；补反例并修改比较方式后复测401，用例持续回归 |
-| [review-08](reports/review-08.md) | 交付阶段AI对照规则 + 脚本 | 发现公共函数缺覆盖率门槛、性能缺绝对准入；已补规则、测试与CI步骤，坏测量会失败 |
-| [review-09](reports/review-09.md) | 脚本 | 成绩并发重试、审计失败回滚、热点查询计划及权限；三查有独立JUnit可复跑 |
-| [review-10](reports/review-10.md) | AI自审 + 脚本 | 报告旧测试数量、旧功能描述与当前代码不一致；已更新结论及证据指向，保留历史记录 |
-
-模块已有用例见`tests/test_api.py`、`tests/test_guided_conversations.py`、`tests/test_guidance_evals.py`及`apitest/cases/test_learning.py`。成绩并发、审计失败与SQL计划检查是本轮补充，不倒写成最初开发即已具备。
-
-每份均写全“用什么手段查／查了什么／判据／结果”。至少两份包含AI或脚本发现，不能用它们替代规则要求的组员人工复核。
+| 记录 | 手段及检查内容 | 判据 | 实际结果 |
+|---|---|---|---|
+| `reports/review-06.md` | AI自审及回归：错误指标凭据 | 错误凭据应401，不能500 | 非ASCII凭据曾500，修复比较方式并补反例后401 |
+| `reports/review-09.md` | 脚本：成绩并发、审计故障回滚及权限 | 重试不重复，失败无残留，跨班不可见 | 对应测试通过，保存JUnit与复跑命令 |
+| `reports/review-11.md` | CI及并发脚本：检索与审计读写竞争 | 保持500ms阈值，读写竞争回归通过 | CI曾测得P95约595ms；修复后远端检查通过 |
 
 ## 4 高风险三查
 
-统一复跑：`make check-risk`，使用临时数据库，不读写演示数据。每组命令展开在Makefile，原始结果在`reports/quality/risk-*.xml`。
+三项复跑命令见第5节；对应测试包含在全量测试中。2026-12-07保存的最新分组结果为并发6项、事务5项、权限12项通过，原始输出：`reports/ci-performance-fix/check-risk.txt`、`reports/ci-performance-fix/risk-concurrency.xml`、`reports/ci-performance-fix/risk-transaction.xml`、`reports/ci-performance-fix/risk-authz.xml`。
 
-- **并发**：CSRF仅消费一次、并行迁移、学习生成互斥，以及同一成绩导入请求并发重投；判据为201+200且只一份考试/成绩/回执。见[记录](reports/risk-concurrency.md)。
-- **事务**：资料成功审计失败、成绩审计失败与整批非法行拒绝；判据503或400且业务、关联表和回执无残留。另对四条真实热点查询做索引计划检查。见[记录](reports/risk-transaction.md)。
-- **权限**：无效身份矩阵、检索双路径班级过滤、教师写入及底层接口权限、成绩归属；判据为拒绝且无残留，跨班不可见。见[记录](reports/risk-authz.md)。
+- **并发（脚本）**：对同一成绩请求同时提交2次，断言返回201和200，数据库只有1份考试、2条成绩、1份回执；另查CSRF单次消费、并行初始化、生成互斥与SQLite读写竞争。记录：`reports/risk-concurrency.md`。
+- **事务（脚本）**：注入审计写入故障，断言返回503且考试、成绩、内部档案和回执全部回滚；非法行整批拒绝，不留下半批数据。记录：`reports/risk-transaction.md`。
+- **权限（脚本）**：不同班级及角色账号访问检索、会话与成绩，断言未登录401、角色越权403、跨班不可见，非法写入不落库。记录：`reports/risk-authz.md`。
 
-历史双worker重启、租约崩溃实验仍保留在原记录，未把旧文件存在写成本轮重跑。当前HTTP性能测量确实使用2 worker×4线程，不能据此声称所有崩溃场景都重新测过。
+上述并发成绩用例实际使用2个请求；本项目采用同步成绩导入。
 
 ## 5 门禁与演示
 
-当前本地结果与源码摘要见[verification.json](reports/quality/verification.json)，全量、接口、覆盖率、安全、性能和三查的日志均在`reports/quality/`。
+前置条件：按 `README.md` 安装 `requirements-dev.lock` 中的完整开发依赖，并准备项目虚拟环境 `.venv`（包含coverage、pytest、Ruff等）。然后在仓库根目录执行；这些测试使用临时数据，无需启动演示服务，依赖审计需要联网：
 
-- `make check`：格式、编译、全量测试、五模块覆盖率、接口、布局、秘密扫描与归档规约检查。
-- `make check-security`：扫描、依赖审计与安全/引导回归；服务不可达或审计无效时同样失败。
-- `make check-performance`：与本地完全同命令挂入CI，全部门禁通过后才构建镜像。
-- [先红后绿](reports/gate-red-green.md)：保留历史隔离副本`make check`坏断言红→恢复绿；新增当前阈值测试临时副本P95夹具500→501红→恢复绿。后者是补充证据，不能冒充本次远端CI。
-- [压测](reports/bench.md)：历史90组合缓存改进保留；新增固定短压测原始数据，不把短测当生产容量或饱和点证明。
+```bash
+make check
+make check-security
+```
 
-未完成、不能由本地AI代填的事项：本次日志记录提交前工作区的本地验证，远端CI及当前main保护需以实际结果另行核验；需组员独立人工复核规则/CI变更和功能意图，录制真实运行与功能演示，补视频地址；三名真实使用者反馈和同伴跨账号验证仍按[feedback.md](reports/feedback.md)及原待办实际执行。历史因账单失败而直接合入的记录不能由新增绿证据抹去，也不能写成当时已过门禁。
+三查复跑命令：`make check-risk`，记录：`reports/risk-concurrency.md`、`reports/risk-transaction.md`、`reports/risk-authz.md`。性能复跑命令：`make check-performance`，记录：`reports/bench.md`。
 
-演示以实际系统能力为准：教师导入全班成绩→学生趋势图→生成有依据建议→继续对话；补充资料检索、真实MCP工具调用记录和私有错题复习。项目资料提交是同步201，没有异步批改202任务，不把同步流程写成异步四步通过。
+2026-12-07保存的功能、安全、三查和性能四项检查均退出0。全量测试197项、接口独立运行50项通过，两组存在重叠，不相加；安全检查及依赖审计通过。命令、时间、退出码及日志见 `reports/ci-performance-fix/verification.json`；原始日志为 `reports/ci-performance-fix/check.txt`、`reports/ci-performance-fix/check-security.txt`、`reports/ci-performance-fix/check-risk.txt`、`reports/ci-performance-fix/check-performance.txt`。这些是已保存结果，不声称本报告生成时重新运行。
 
-本轮推送后CI实际暴露无缓存并发检索P95=595ms超标；随后新增读写竞争红用例并启用WAL，保持FULL同步与原性能阈值。修复与同环境对比见[CI性能修复](reports/ci-performance-fix/README.md)，最新本地结果见该目录verification.json，远端结果以GitHub Actions实际运行为准。
+CI配置位于 `.github/workflows/check.yml`。真实性能失败运行： https://github.com/Alyuhz/CampusClaw/actions/runs/47846856482 ，并发检索P95=595.04ms超过500ms；修复后运行： https://github.com/Alyuhz/CampusClaw/actions/runs/47853961545 ，功能、安全、性能及镜像构建通过。修复记录：`reports/review-11.md`；详细过程：`reports/ci-performance-fix/README.md`。另保留隔离副本 `make check` 坏断言失败、恢复后通过的记录：`reports/gate-red-green.md`；原始输出：`reports/lesson10/gate/red.txt`、`reports/lesson10/gate/green.txt`、`reports/lesson10/gate/result.json`。
+
+MCP功能第一次提交的PR #5检查0/2，未合并并关闭；修复后重新提交的PR #6检查2/2，通过批准后合并。PR记录：https://github.com/Alyuhz/CampusClaw/pull/5 、https://github.com/Alyuhz/CampusClaw/pull/6 。对应关系由项目成员确认，状态来自提供的GitHub截图。
+
+录屏待补：控制在3分钟内，真实执行 `make check`、`make check-security` 并展示最终结果，等待可快进，再展示班级资料、AI问答与MCP调用、成绩及学习计划、错题与练习。视频链接在报告头部填写。
+
+本报告文件核对记录：`reports/report-audit-2026-12-08.md`。
 
 ## 6 复盘
 
-已记录的一次具体返工：Dockerfile使用Gunicorn不支持的`--factory`参数，镜像构建成功但启动退出；修复入口并加入实际进程健康检查，历史记录的修复到首次健康验证壁钟59.95秒，见[rework.md](reports/rework.md)。这是历史实测，不是本轮重新计时。可执行改法：发布前执行`python scripts/verify_image.py`，检查进程启动、健康与运行用户，不能只看构建成功。汇报时需说明该检查覆盖范围，不能推断所有未来发布必然无故障。
+一次实际返工：Docker镜像构建成功，但Gunicorn不支持 `--factory` 参数，容器启动即退出。原因是只检查构建和本机测试，遗漏真实启动验证。修正入口为 `campusclaw:create_app()`，补健康检查与并行初始化回归后，两worker正常启动、健康检查通过。证据：`reports/rework.md`、`reports/evidence/docker-runtime-before.txt`、`reports/evidence/docker-runtime.txt`。后续发布必须验证真实启动、健康与非root运行。历史脚本 `scripts/verify_image.py` 固定使用旧镜像标签 `campusclaw:lesson09-security`，不作为本报告当前环境的直接复跑命令。历史记录的修复至健康验证壁钟间隔59.95秒含构建等待，不能当成纯编码耗时，也没有量化证明这是所有返工中成本最大的一次。
