@@ -1,10 +1,10 @@
 # CampusClaw 项目报告
 
 - 项目：CampusClaw 班级学习空间
-- 组号：________
+- 组员：肖雨潇、吕雨钊
 - 成员与分工：肖雨潇——辅导助手、MCP工具、成绩导入与分析、前端和测试（`campusclaw/`、`apitest/cases/`、`reports/ci-performance-fix/README.md`）；吕雨钊——规则、依赖修复、报告与证据整理（`.cursor/rules/review.mdc`、`requirements-dev.lock`、`reports/gate-red-green.md`、`reports/review-04.md`、`reports/review-07.md`）。
 - 仓库：https://github.com/Alyuhz/CampusClaw
-- 演示视频下载地址：________
+- 演示视频：[CampusClaw-演示录屏-剪辑版.mp4](https://pan.baidu.com/s/1AlfhVaLoJ6YSUH8VwIs7QA?pwd=tbtk)；提取码：`tbtk`
 - Harness：Codex；支撑记录：仓库根目录 `reports/`
 - 报告日期：2026-12-08
 
@@ -72,7 +72,7 @@ CI配置位于 `.github/workflows/check.yml`。真实性能失败运行： https
 
 MCP功能第一次提交的PR #5检查0/2，未合并并关闭；修复后重新提交的PR #6检查2/2，通过批准后合并。PR记录：https://github.com/Alyuhz/CampusClaw/pull/5 、https://github.com/Alyuhz/CampusClaw/pull/6 。对应关系由项目成员确认，状态来自提供的GitHub截图。
 
-录屏待补：控制在3分钟内，真实执行 `make check`、`make check-security` 并展示最终结果，等待可快进，再展示班级资料、AI问答与MCP调用、成绩及学习计划、错题与练习。视频链接在报告头部填写。
+演示录屏约2分31秒，包含开场介绍、验证命令运行结果和核心功能操作，下载链接见报告头部。
 
 本报告文件核对记录：`reports/report-audit-2026-12-08.md`。
 
