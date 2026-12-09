@@ -1,7 +1,7 @@
 # CampusClaw 项目报告
 
 - 项目：CampusClaw 班级学习空间
-- 组员：肖雨潇、吕雨钊
+- 组号：第13组
 - 成员与分工：肖雨潇——辅导助手、MCP工具、成绩导入与分析、前端和测试（`campusclaw/`、`apitest/cases/`、`reports/ci-performance-fix/README.md`）；吕雨钊——规则、依赖修复、报告与证据整理（`.cursor/rules/review.mdc`、`requirements-dev.lock`、`reports/gate-red-green.md`、`reports/review-04.md`、`reports/review-07.md`）。
 - 仓库：https://github.com/Alyuhz/CampusClaw
 - 演示视频：[CampusClaw-演示录屏-剪辑版.mp4](https://pan.baidu.com/s/1AlfhVaLoJ6YSUH8VwIs7QA?pwd=tbtk)；提取码：`tbtk`
